@@ -27,6 +27,25 @@
         <view class="row sub-row ss-m-t-10">{{ sessionMetaText }}</view>
       </view>
 
+      <!-- 已选证书（合格证更新） -->
+      <view
+        v-if="state.detail.selectedOptionalFees?.length"
+        class="section ss-m-t-20 bg-white ss-p-30"
+      >
+        <view class="section-title ss-m-b-16">已选证书</view>
+        <view
+          v-for="fee in state.detail.selectedOptionalFees"
+          :key="fee.code + fee.date + fee.period"
+          class="info-row ss-flex ss-row-between ss-m-t-12"
+        >
+          <text>
+            {{ fee.code }} {{ fee.name }} · {{ fee.date }}
+            {{ fee.period === 'AM' ? '上午' : '下午' }}
+          </text>
+          <text>¥{{ toYuan(fee.amount) }}</text>
+        </view>
+      </view>
+
       <!-- 报名人信息 -->
       <view class="section ss-m-t-20 bg-white ss-p-30">
         <view class="section-title ss-m-b-16">报名人信息</view>
@@ -57,8 +76,26 @@
             ><text>定金</text><text>¥{{ toYuan(state.detail.depositAmountSnapshot) }}</text></view
           >
           <view class="info-row ss-flex ss-row-between ss-m-t-12"
-            ><text>尾款</text><text>¥{{ toYuan(state.detail.balanceAmount) }}</text></view
+            ><text>应付尾款</text><text>¥{{ toYuan(state.detail.balanceAmount) }}</text></view
           >
+          <view
+            class="info-row ss-flex ss-row-between ss-m-t-12"
+            v-if="Number(state.detail.balanceDiscountAmount || 0) > 0"
+          >
+            <text>尾款优惠</text>
+            <text class="discount-text">-¥{{ toYuan(state.detail.balanceDiscountAmount) }}</text>
+          </view>
+          <view
+            class="discount-tip ss-m-t-8"
+            v-if="state.detail.balanceDiscountReason"
+          >
+            <text class="discount-tip-text">
+              优惠原因：{{ state.detail.balanceDiscountReason }}
+              <text v-if="state.detail.balanceDiscountExpireTime">
+                · 请在 {{ formatDiscountExpire(state.detail.balanceDiscountExpireTime) }} 前支付
+              </text>
+            </text>
+          </view>
           <view
             class="info-row ss-flex ss-row-between ss-m-t-12"
             v-if="state.detail.grouponDiscountAmount"
@@ -108,24 +145,34 @@
         <text class="cicon-forward" />
       </view>
 
-      <!-- 退费状态 -->
+      <!-- 退费进度：钱怎么回去 -->
       <view class="section ss-m-t-20 bg-white ss-p-30" v-if="state.refundStatus">
-        <view class="section-title ss-m-b-16">退费申请</view>
-        <view class="info-row ss-flex ss-row-between">
-          <text>状态</text><text>{{ refundStatusText(state.refundStatus.applyStatus) }}</text>
+        <view class="section-title ss-m-b-16">退费进度</view>
+
+        <view class="refund-timeline">
+          <view v-for="step in refundSteps" :key="step.key" class="refund-step">
+            <view class="refund-dot" :class="step.state" />
+            <view class="refund-step-body">
+              <text class="refund-step-label" :class="step.state">{{ step.label }}</text>
+              <text v-if="step.desc" class="refund-step-desc">{{ step.desc }}</text>
+            </view>
+          </view>
         </view>
+
         <view
-          class="info-row ss-flex ss-row-between ss-m-t-12"
+          class="info-row ss-flex ss-row-between ss-m-t-16"
           v-if="state.refundStatus.refundAmount"
         >
-          <text>退费金额</text><text>¥{{ toYuan(state.refundStatus.refundAmount) }}</text>
+          <text>退费金额</text><text class="refund-amount">¥{{ toYuan(state.refundStatus.refundAmount) }}</text>
         </view>
         <view
           class="info-row ss-flex ss-row-between ss-m-t-12"
           v-if="state.refundStatus.adminRemark"
         >
-          <text>备注</text><text>{{ state.refundStatus.adminRemark }}</text>
+          <text>备注</text><text class="refund-remark">{{ state.refundStatus.adminRemark }}</text>
         </view>
+
+        <text class="refund-note">{{ refundNote }}</text>
       </view>
 
       <view class="ss-m-t-40" />
@@ -304,6 +351,62 @@
     ['DEPOSITED', 'PAID_OFF'].includes(state.detail.enrollmentStatus),
   );
 
+  /** 退费时间格式化 */
+  function refundTimeText(time) {
+    return time ? sheep.$helper.timeFormat(time, 'yyyy-mm-dd hh:MM') : '';
+  }
+
+  /**
+   * 退费进度：
+   *   提交申请 → 机构审核 → 原路退回微信支付账户
+   * 退款由机构在微信商户平台操作，系统只登记结果，因此文案要讲清楚“原路退回”。
+   */
+  const refundSteps = computed(() => {
+    const refund = state.refundStatus;
+    if (!refund) return [];
+    const status = refund.applyStatus;
+    if (status === 'REJECTED') {
+      return [
+        { key: 'submit', label: '已提交退费申请', desc: refundTimeText(refund.createTime), state: 'done' },
+        {
+          key: 'reject',
+          label: '审核未通过',
+          desc: refund.adminRemark || '如对结果有疑问，请联系培训机构',
+          state: 'reject',
+        },
+      ];
+    }
+    return [
+      { key: 'submit', label: '已提交退费申请', desc: refundTimeText(refund.createTime), state: 'done' },
+      {
+        key: 'audit',
+        label: status === 'PENDING' ? '机构审核中' : '审核已通过',
+        desc: status === 'PENDING' ? '请耐心等待审核结果' : refundTimeText(refund.approveTime),
+        state: status === 'PENDING' ? 'active' : 'done',
+      },
+      {
+        key: 'refund',
+        label: status === 'REFUNDED' ? '退款已原路退回' : '原路退回微信支付账户',
+        desc:
+          status === 'REFUNDED'
+            ? refundTimeText(refund.refundTime)
+            : '审核通过后由机构发起退款，原支付路径退回',
+        state: status === 'REFUNDED' ? 'done' : status === 'APPROVED' ? 'active' : 'pending',
+      },
+    ];
+  });
+
+  const refundNote = computed(() => {
+    const status = state.refundStatus?.applyStatus;
+    if (status === 'REFUNDED') {
+      return '退款已原路退回至您的微信支付账户，到账时间以微信支付通知为准。';
+    }
+    if (status === 'REJECTED') {
+      return '退费申请未通过。如对结果有疑问，请联系培训机构。';
+    }
+    return '退款将原路退回至原微信支付账户，无需提供银行卡号；审核通过后通常 1-3 个工作日到账。';
+  });
+
   /** 已付定金且有尾款时展示「支付尾款」；人工处理中仅尾款逾期场景允许补缴 */
   const canPayBalance = computed(() => {
     const status = state.detail.enrollmentStatus;
@@ -386,6 +489,11 @@
     return REFUND_STATUS_TEXT[status] || status;
   }
 
+  /** 尾款优惠截止时间 */
+  function formatDiscountExpire(time) {
+    return time ? sheep.$helper.timeFormat(time, 'yyyy-mm-dd hh:MM') : '';
+  }
+
   async function getDetail(id) {
     try {
       const { code, data } = await EnrollmentApi.getEnrollment(id);
@@ -409,9 +517,11 @@
         state.session = sessionRes.data;
       }
 
-      if (data.enrollmentStatus === 'MANUAL_PROCESSING' && data.manualTaskType === 'REFUND_APPLY') {
-        const res = await EnrollmentApi.getRefundStatus(id);
-        if (res.code === 0) state.refundStatus = res.data;
+      // 退费进度：只要存在退费记录就展示（审核中 / 已拒绝 / 已退款），
+      // 否则退款完成后报名转为已取消，学员就看不到钱退到哪一步了
+      const refundRes = await EnrollmentApi.getRefundStatus(id).catch(() => null);
+      if (refundRes?.code === 0 && refundRes.data) {
+        state.refundStatus = refundRes.data;
       }
     } catch (e) {
       // 请求层已经提示；这里兜住异常，避免页面出现未处理 Promise
@@ -624,6 +734,108 @@
   .info-row {
     font-size: 26rpx;
     color: #666;
+  }
+
+  .discount-text {
+    color: #f83528;
+    font-weight: 600;
+  }
+
+  .discount-tip {
+    padding: 10rpx 16rpx;
+    background: #fff7e6;
+    border-radius: 8rpx;
+  }
+
+  .discount-tip-text {
+    color: #b26a00;
+    font-size: 22rpx;
+    line-height: 1.5;
+  }
+
+  // ---- 退费进度 ----
+  .refund-timeline {
+    padding: 4rpx 0 8rpx;
+  }
+
+  .refund-step {
+    display: flex;
+    padding-bottom: 28rpx;
+
+    &:last-child {
+      padding-bottom: 0;
+    }
+  }
+
+  .refund-dot {
+    width: 20rpx;
+    height: 20rpx;
+    margin: 8rpx 20rpx 0 0;
+    flex-shrink: 0;
+    background: #d9dde3;
+    border-radius: 50%;
+
+    &.done {
+      background: var(--ui-BG-Main);
+    }
+
+    &.active {
+      background: var(--ui-BG-Main);
+      box-shadow: 0 0 0 6rpx var(--ui-BG-Main-opacity);
+    }
+
+    &.reject {
+      background: #f83528;
+    }
+  }
+
+  .refund-step-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .refund-step-label {
+    color: #666;
+    font-size: 28rpx;
+    font-weight: 500;
+
+    &.done,
+    &.active {
+      color: #222;
+    }
+
+    &.reject {
+      color: #f83528;
+    }
+  }
+
+  .refund-step-desc {
+    margin-top: 6rpx;
+    color: #999;
+    font-size: 24rpx;
+    line-height: 1.5;
+  }
+
+  .refund-amount {
+    color: #f83528;
+    font-size: 28rpx;
+    font-weight: 600;
+  }
+
+  .refund-remark {
+    max-width: 70%;
+    text-align: right;
+  }
+
+  .refund-note {
+    display: block;
+    padding-top: 20rpx;
+    margin-top: 20rpx;
+    color: #999;
+    font-size: 22rpx;
+    line-height: 1.6;
+    border-top: 1rpx solid #f5f5f5;
   }
 
   .order-row {

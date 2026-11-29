@@ -85,6 +85,9 @@ public class ManualTaskRefundServiceImplTest extends BaseDbUnitTest {
         assertEquals("DEPOSIT-100", detail.getOrderNo());
         assertEquals(new BigDecimal("500.00"), detail.getRefundAmount());
         assertEquals("PENDING", detail.getApplyStatus());
+        // 已支付明细：退款金额不能超过实际已支付，弹窗上要展示给管理员
+        assertEquals(0, new BigDecimal("500.00").compareTo(detail.getDepositPaidAmount()));
+        assertEquals(0, new BigDecimal("500.00").compareTo(detail.getPaidAmount()));
         assertNotNull(detail.getCreateTime());
     }
 

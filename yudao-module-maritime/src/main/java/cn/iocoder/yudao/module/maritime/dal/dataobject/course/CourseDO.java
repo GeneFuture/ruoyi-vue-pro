@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.maritime.dal.dataobject.course;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
@@ -22,7 +23,18 @@ public class CourseDO extends BaseDO {
 
     private String name;
 
-    private String certificateType;
+    /**
+     * 课程分类编号
+     *
+     * 关联 {@link CourseCategoryDO#getId()}
+     */
+    private Long categoryId;
+
+    /**
+     * 课程分类名称（非数据库字段，列表查询时批量填充）
+     */
+    @TableField(exist = false)
+    private String categoryName;
 
     private String coverImage;
 

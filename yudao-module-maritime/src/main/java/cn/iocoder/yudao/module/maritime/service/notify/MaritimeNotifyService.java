@@ -27,6 +27,26 @@ public interface MaritimeNotifyService {
     /** 尾款逾期转人工 */
     void sendBalanceOverdue(Long memberId, String sessionName, String amount, String reason);
 
+    /**
+     * 尾款优惠通知
+     *
+     * @param memberId    学员
+     * @param sessionName 班期名称
+     * @param amount      优惠金额（元）
+     * @param balance     优惠后应付尾款（元）
+     * @param tip         有效期提示
+     */
+    void sendBalanceDiscount(Long memberId, String sessionName, String amount, String balance, String tip);
+
+    /**
+     * 尾款优惠过期通知
+     *
+     * @param memberId    学员
+     * @param sessionName 班期名称
+     * @param balance     恢复后的应付尾款（元）
+     */
+    void sendBalanceDiscountExpired(Long memberId, String sessionName, String balance);
+
     /** 报名取消 */
     void sendEnrollCancelled(Long memberId, String sessionName, String reason);
 

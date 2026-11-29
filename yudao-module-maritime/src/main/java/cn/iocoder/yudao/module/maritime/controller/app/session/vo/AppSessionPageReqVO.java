@@ -18,7 +18,10 @@ public class AppSessionPageReqVO extends PageParam {
     @Schema(description = "城市（模糊匹配，如「青岛」可匹配「青岛市」）", example = "青岛")
     private String city;
 
-    @Schema(description = "证书类型", example = "STCW")
+    @Schema(description = "课程分类编号（含子分类）", example = "1")
+    private Long categoryId;
+
+    @Schema(description = "证书类型（兼容旧版小程序，按分类名称匹配）", example = "STCW", deprecated = true)
     private String certificateType;
 
 }

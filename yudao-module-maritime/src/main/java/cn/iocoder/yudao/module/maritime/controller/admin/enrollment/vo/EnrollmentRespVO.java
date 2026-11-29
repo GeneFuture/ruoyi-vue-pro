@@ -78,6 +78,10 @@ public class EnrollmentRespVO {
     @ExcelProperty("尾款金额（元）")
     private BigDecimal balanceAmount;
 
+    @Schema(description = "累计管理员尾款优惠（元）")
+    @ExcelProperty("尾款优惠（元）")
+    private BigDecimal balanceDiscountAmount;
+
     @Schema(description = "已支付金额（元，含定金+已付尾款）", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("已支付金额（元）")
     private BigDecimal paidAmount;

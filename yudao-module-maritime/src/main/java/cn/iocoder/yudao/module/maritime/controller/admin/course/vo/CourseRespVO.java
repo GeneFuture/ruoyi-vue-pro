@@ -15,8 +15,11 @@ public class CourseRespVO {
     @Schema(description = "课程名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "STCW基本安全培训")
     private String name;
 
-    @Schema(description = "证书类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "STCW")
-    private String certificateType;
+    @Schema(description = "课程分类编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    private Long categoryId;
+
+    @Schema(description = "课程分类名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "适任培训")
+    private String categoryName;
 
     @Schema(description = "封面图片URL")
     private String coverImage;

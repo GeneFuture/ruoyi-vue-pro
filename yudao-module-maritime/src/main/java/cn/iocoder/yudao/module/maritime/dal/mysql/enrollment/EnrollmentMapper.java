@@ -57,6 +57,13 @@ public interface EnrollmentMapper extends BaseMapperX<EnrollmentDO> {
                 .ne(EnrollmentDO::getEnrollmentStatus, "CANCELLED"));
     }
 
+    /** 锁定报名行（尾款优惠/过期等金额变更场景使用，防止并发改乱） */
+    default EnrollmentDO selectByIdForUpdate(Long id) {
+        return selectOne(new LambdaQueryWrapperX<EnrollmentDO>()
+                .eq(EnrollmentDO::getId, id)
+                .last("FOR UPDATE"));
+    }
+
     /** 查某学员的所有报名，按创建时间倒序 */
     default List<EnrollmentDO> selectListByMemberId(Long memberId) {
         return selectList(new LambdaQueryWrapperX<EnrollmentDO>()

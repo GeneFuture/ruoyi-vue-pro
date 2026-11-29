@@ -15,9 +15,14 @@ import cn.iocoder.yudao.module.maritime.controller.app.order.vo.AppPayOrderRespV
 import cn.iocoder.yudao.module.maritime.controller.app.order.vo.AppPayOrderStatusRespVO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.refundApply.RefundApplyDO;
 import cn.iocoder.yudao.module.maritime.dal.mysql.refundApply.RefundApplyMapper;
+import cn.iocoder.yudao.module.maritime.service.balanceDiscount.BalanceDiscountService;
 import cn.iocoder.yudao.module.maritime.service.refundApply.RefundApplyService;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.balanceDiscount.BalanceDiscountDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollment.EnrollmentDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollmentOrder.EnrollmentOrderDO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.OptionalFeeDateOption;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.OptionalFeeItem;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.SelectedOptionalFee;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.grouponRecord.GrouponRecordDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.manualTask.ManualTaskDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
@@ -29,6 +34,10 @@ import cn.iocoder.yudao.module.maritime.dal.dataobject.sessionVenue.SessionVenue
 import cn.iocoder.yudao.module.maritime.dal.mysql.session.CourseSessionMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.sessionFeeConfig.SessionFeeConfigMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.sessionVenue.SessionVenueMapper;
+import cn.iocoder.yudao.module.maritime.enums.CertUpdateDateStatusEnum;
+import cn.iocoder.yudao.module.maritime.enums.CertUpdatePeriodEnum;
+import cn.iocoder.yudao.module.maritime.enums.CourseSessionTypeEnum;
+import cn.iocoder.yudao.module.maritime.enums.BalanceDiscountStatusEnum;
 import cn.iocoder.yudao.module.maritime.enums.EnrollmentStatusEnum;
 import cn.iocoder.yudao.module.maritime.enums.ManualTaskTypeEnum;
 import cn.iocoder.yudao.module.maritime.enums.OrderStatusEnum;
@@ -59,9 +68,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -115,6 +127,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     @Resource
     private RefundApplyService refundApplyService;
+
+    @Resource
+    private BalanceDiscountService balanceDiscountService;
 
     @Resource
     @org.springframework.context.annotation.Lazy
@@ -234,6 +249,11 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             throw exception(ENROLLMENT_DUPLICATE);
         }
 
+        // 合格证更新月班：一张报名单选 1–3 个证书，全款支付
+        if (CourseSessionTypeEnum.CERT_UPDATE.getType().equals(session.getSessionType())) {
+            return createCertUpdateEnrollment(session, feeConfig, createReqVO, memberId, idCard);
+        }
+
         // Step 4: 创建报名记录（传入明文，TypeHandler 负责加密写库）
         // 定金为 0 或 ≥ 学费时按全款报名：报名单直接生成一笔全款订单，不再产生尾款
         boolean fullPayment = isFullPayment(feeConfig);
@@ -312,6 +332,122 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         return respVO;
     }
 
+    /**
+     * 合格证更新月班报名：校验 1–3 个证书、日期必须在配置中且未关闭/未过期，
+     * 金额由服务端按配置计算，生成一张全款订单。
+     */
+    private AppEnrollmentCreateRespVO createCertUpdateEnrollment(CourseSessionDO session,
+            SessionFeeConfigDO feeConfig, AppEnrollmentCreateReqVO createReqVO,
+            Long memberId, String idCard) {
+        List<SelectedOptionalFee> selectedFees = resolveCertUpdateSelectedFees(
+                feeConfig, createReqVO.getSelectedFees());
+        BigDecimal totalAmount = selectedFees.stream()
+                .map(SelectedOptionalFee::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        String enrollmentNo = "EN" + LocalDateTime.now().format(ORDER_NO_FMT)
+                + IdUtil.fastSimpleUUID().substring(0, 4).toUpperCase();
+        EnrollmentDO enrollment = new EnrollmentDO();
+        enrollment.setEnrollmentNo(enrollmentNo);
+        enrollment.setMemberId(memberId);
+        enrollment.setSessionId(session.getId());
+        enrollment.setRealName(createReqVO.getRealName());
+        enrollment.setIdCard(idCard); // 明文，EncryptTypeHandler 写库时自动加密
+        enrollment.setPhone(createReqVO.getPhone());
+        enrollment.setTotalAmount(totalAmount);
+        enrollment.setDepositAmountSnapshot(BigDecimal.ZERO);
+        enrollment.setBalanceAmount(BigDecimal.ZERO);
+        enrollment.setPaidAmount(BigDecimal.ZERO);
+        enrollment.setEnrollmentStatus(EnrollmentStatusEnum.PENDING_DEPOSIT.getStatus());
+        enrollment.setSelectedOptionalFees(selectedFees);
+        try {
+            enrollmentMapper.insert(enrollment);
+        } catch (DuplicateKeyException e) {
+            throw exception(ENROLLMENT_DUPLICATE);
+        }
+        studentInfoService.saveIfAbsent(memberId, createReqVO.getRealName(), idCard, createReqVO.getPhone());
+        eventPublisher.publishEvent(new EnrollmentCreatedEvent(
+                this, enrollment.getId(), memberId, enrollment.getSessionId(), true));
+
+        String orderNo = "OD" + LocalDateTime.now().format(ORDER_NO_FMT)
+                + IdUtil.fastSimpleUUID().substring(0, 6).toUpperCase();
+        EnrollmentOrderDO order = new EnrollmentOrderDO();
+        order.setEnrollmentId(enrollment.getId());
+        order.setOrderNo(orderNo);
+        order.setOrderType(OrderTypeEnum.FULL.getType());
+        order.setAmount(totalAmount);
+        order.setOrderStatus(OrderStatusEnum.PENDING.getStatus());
+        order.setExpireTime(LocalDateTime.now().plusMinutes(30));
+        enrollmentOrderMapper.insert(order);
+
+        int updated = courseSessionMapper.incrementEnrolledCount(session.getId(), session.getMaxStudents());
+        if (updated == 0) {
+            throw exception(SESSION_FULL);
+        }
+
+        AppEnrollmentCreateRespVO respVO = new AppEnrollmentCreateRespVO();
+        respVO.setEnrollmentId(enrollment.getId());
+        respVO.setOrderId(order.getId());
+        respVO.setOrderNo(order.getOrderNo());
+        respVO.setDepositAmount(order.getAmount());
+        respVO.setExpireTime(order.getExpireTime());
+        return respVO;
+    }
+
+    private List<SelectedOptionalFee> resolveCertUpdateSelectedFees(SessionFeeConfigDO feeConfig,
+            List<AppEnrollmentCreateReqVO.SelectedFee> selectedFees) {
+        if (feeConfig.getOptionalFeeItems() == null || feeConfig.getOptionalFeeItems().isEmpty()) {
+            throw exception(CERT_UPDATE_CONFIG_EMPTY);
+        }
+        if (selectedFees == null || selectedFees.isEmpty() || selectedFees.size() > 3) {
+            throw exception(CERT_UPDATE_ITEM_INVALID);
+        }
+        Map<String, OptionalFeeItem> itemMap = feeConfig.getOptionalFeeItems().stream()
+                .collect(Collectors.toMap(OptionalFeeItem::getCode, item -> item, (a, b) -> a));
+        List<SelectedOptionalFee> result = new ArrayList<>();
+        Set<String> codes = new HashSet<>();
+        LocalDate today = LocalDate.now();
+        for (AppEnrollmentCreateReqVO.SelectedFee selected : selectedFees) {
+            if (selected == null || StrUtil.isBlank(selected.getCode())) {
+                throw exception(CERT_UPDATE_ITEM_INVALID);
+            }
+            if (!codes.add(selected.getCode())) {
+                throw exception(CERT_UPDATE_ITEM_DUPLICATE);
+            }
+            OptionalFeeItem item = itemMap.get(selected.getCode());
+            if (item == null || Boolean.FALSE.equals(item.getEnabled()) || item.getAmount() == null) {
+                throw exception(CERT_UPDATE_ITEM_INVALID);
+            }
+            if (selected.getDate() == null
+                    || CertUpdatePeriodEnum.getByPeriod(selected.getPeriod()) == null) {
+                throw exception(CERT_UPDATE_PERIOD_INVALID);
+            }
+            OptionalFeeDateOption matched = item.getDateOptions() == null ? null
+                    : item.getDateOptions().stream()
+                            .filter(option -> selected.getDate().toString().equals(option.getDate())
+                                    && Objects.equals(selected.getPeriod(), option.getPeriod()))
+                            .findFirst().orElse(null);
+            if (matched == null) {
+                throw exception(CERT_UPDATE_ITEM_INVALID);
+            }
+            if (matched.getStatus() != null
+                    && !CertUpdateDateStatusEnum.OPEN.getStatus().equals(matched.getStatus())) {
+                throw exception(CERT_UPDATE_DATE_CLOSED);
+            }
+            if (selected.getDate().isBefore(today)) {
+                throw exception(CERT_UPDATE_DATE_EXPIRED);
+            }
+            result.add(SelectedOptionalFee.builder()
+                    .code(item.getCode())
+                    .name(item.getName())
+                    .amount(item.getAmount())
+                    .date(selected.getDate().toString())
+                    .period(selected.getPeriod())
+                    .build());
+        }
+        return result;
+    }
+
     @Override
     public List<AppEnrollmentListRespVO> getMyEnrollments(Long memberId) {
         List<EnrollmentDO> enrollments = enrollmentMapper.selectListByMemberId(memberId);
@@ -328,6 +464,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         // 费用配置用于判断全款报名
         Map<Long, SessionFeeConfigDO> feeConfigMap = sessionFeeConfigMapper.selectBySessionIds(sessionIds).stream()
                 .collect(Collectors.toMap(SessionFeeConfigDO::getSessionId, f -> f, (a, b) -> a));
+        // 最新退费申请：列表上展示退费进度（审核中/已退款），一次查完避免逐条查库
+        Map<Long, RefundApplyDO> refundApplyMap = refundApplyMapper.selectLatestMapByEnrollmentIds(
+                enrollments.stream().map(EnrollmentDO::getId).collect(Collectors.toList()));
 
         return enrollments.stream().map(e -> {
             AppEnrollmentListRespVO vo = BeanUtils.toBean(e, AppEnrollmentListRespVO.class);
@@ -336,10 +475,17 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 vo.setSessionCode(session.getSessionCode());
                 vo.setSessionName(session.getSessionName());
                 vo.setStartDate(session.getStartDate());
+                vo.setSessionType(session.getSessionType());
                 SessionVenueDO venue = venueMap.get(e.getSessionId());
                 vo.setCity(venue != null ? venue.getCity() : null);
             }
             vo.setFullPayment(isFullPayment(feeConfigMap.get(e.getSessionId())));
+            RefundApplyDO refundApply = refundApplyMap.get(e.getId());
+            if (refundApply != null) {
+                vo.setRefundApplyStatus(refundApply.getApplyStatus());
+                vo.setRefundAmount(refundApply.getRefundAmount());
+                vo.setRefundTime(refundApply.getRefundTime());
+            }
             return vo;
         }).collect(Collectors.toList());
     }
@@ -361,6 +507,17 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         if (feeConfig != null) {
             vo.setGrouponDiscountAmount(resolveGrouponDiscount(enrollment, feeConfig));
             vo.setFullPayment(isFullPayment(feeConfig));
+        }
+
+        // 管理员尾款优惠：展示累计优惠与最近一次生效中的原因/有效期
+        BalanceDiscountDO balanceDiscount = balanceDiscountService.getLatestDiscount(enrollment.getId());
+        if (balanceDiscount != null) {
+            vo.setBalanceDiscountAmount(enrollment.getBalanceDiscountAmount());
+            if (BalanceDiscountStatusEnum.ACTIVE.getStatus().equals(balanceDiscount.getStatus())
+                    || BalanceDiscountStatusEnum.SETTLED.getStatus().equals(balanceDiscount.getStatus())) {
+                vo.setBalanceDiscountReason(balanceDiscount.getReason());
+                vo.setBalanceDiscountExpireTime(balanceDiscount.getExpireTime());
+            }
         }
 
         // 脱敏身份证：前4后4，中间*
@@ -386,6 +543,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             vo.setSessionName(session.getSessionName());
             vo.setStartDate(session.getStartDate());
             vo.setEndDate(session.getEndDate());
+            vo.setSessionType(session.getSessionType());
             SessionVenueDO venue = sessionVenueMapper.selectBySessionId(session.getId());
             vo.setCity(venue != null ? venue.getCity() : null);
         }
@@ -550,8 +708,13 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         payReq.setUserType(UserTypeEnum.MEMBER.getValue());
         payReq.setMerchantOrderId(order.getOrderNo());
         boolean fullPayment = OrderTypeEnum.FULL.getType().equals(order.getOrderType());
-        payReq.setSubject(fullPayment ? "海员培训全款" : "海员培训定金");
-        payReq.setBody(order.getOrderNo() + (fullPayment ? " 全款" : " 定金"));
+        CourseSessionDO session = courseSessionMapper.selectById(enrollment.getSessionId());
+        boolean certUpdate = session != null
+                && CourseSessionTypeEnum.CERT_UPDATE.getType().equals(session.getSessionType());
+        payReq.setSubject(certUpdate ? "合格证更新全款"
+                : (fullPayment ? "海员培训全款" : "海员培训定金"));
+        payReq.setBody(order.getOrderNo()
+                + (certUpdate ? " 合格证更新" : (fullPayment ? " 全款" : " 定金")));
         payReq.setPrice(order.getAmount().multiply(BigDecimal.valueOf(100)).intValue());
         payReq.setExpireTime(order.getExpireTime());
         Long payOrderId = payOrderApi.createOrder(payReq);
@@ -749,7 +912,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AppPayOrderRespVO payBalance(AppPayBalanceReqVO reqVO, Long memberId) {
-        EnrollmentDO enrollment = enrollmentMapper.selectById(reqVO.getEnrollmentId());
+        // 加行锁：与管理员尾款优惠/优惠过期互斥，避免“优惠改价”和“拉起支付”交叉导致金额不一致
+        EnrollmentDO enrollment = enrollmentMapper.selectByIdForUpdate(reqVO.getEnrollmentId());
         if (enrollment == null || !enrollment.getMemberId().equals(memberId)) {
             throw exception(ENROLLMENT_NOT_EXISTS);
         }
@@ -956,6 +1120,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             return;
         }
 
+        // 尾款已支付：把生效中的尾款优惠标记为已结算
+        balanceDiscountService.settleByEnrollmentId(enrollment.getId());
+
         eventPublisher.publishEvent(new BalancePaidEvent(
                 this, enrollment.getId(), enrollment.getMemberId(), enrollment.getSessionId(), order.getAmount()));
 
@@ -1034,7 +1201,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             throw exception(ENROLLMENT_NOT_EXISTS);
         }
 
-        RefundApplyDO apply = refundApplyMapper.selectActiveByEnrollmentId(enrollmentId);
+        // 取最新一条申请：审核中、已拒绝、已退款都能在小程序端看到进度
+        RefundApplyDO apply = refundApplyMapper.selectLatestByEnrollmentId(enrollmentId);
         if (apply == null) {
             return null;
         }
@@ -1045,6 +1213,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         vo.setRefundAmount(apply.getRefundAmount());
         vo.setCreateTime(apply.getCreateTime());
         vo.setApproveTime(apply.getApproveTime());
+        vo.setRefundTime(apply.getRefundTime());
         vo.setAdminRemark(apply.getAdminRemark());
         return vo;
     }

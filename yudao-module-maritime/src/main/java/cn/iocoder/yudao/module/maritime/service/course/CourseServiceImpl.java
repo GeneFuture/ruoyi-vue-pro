@@ -7,6 +7,7 @@ import cn.iocoder.yudao.module.maritime.controller.app.course.vo.AppCourseDetail
 import cn.iocoder.yudao.module.maritime.controller.app.course.vo.AppCoursePageReqVO;
 import cn.iocoder.yudao.module.maritime.controller.app.course.vo.AppCourseRespVO;
 import cn.iocoder.yudao.module.maritime.convert.course.CourseConvert;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseCategoryDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.sessionFeeConfig.SessionFeeConfigDO;
@@ -42,6 +43,9 @@ public class CourseServiceImpl implements CourseService {
     private CourseMapper courseMapper;
 
     @Resource
+    private CourseCategoryService courseCategoryService;
+
+    @Resource
     private CourseSessionMapper courseSessionMapper;
 
     @Resource
@@ -53,6 +57,8 @@ public class CourseServiceImpl implements CourseService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createCourse(CourseSaveReqVO saveReqVO) {
+        // 校验课程分类存在
+        courseCategoryService.validateCategoryExists(saveReqVO.getCategoryId());
         CourseDO course = CourseConvert.INSTANCE.convert(saveReqVO);
         courseMapper.insert(course);
         return course.getId();
@@ -61,6 +67,8 @@ public class CourseServiceImpl implements CourseService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateCourse(CourseSaveReqVO saveReqVO) {
+        // 校验课程分类存在
+        courseCategoryService.validateCategoryExists(saveReqVO.getCategoryId());
         CourseDO course = getCourse(saveReqVO.getId());
         CourseConvert.INSTANCE.update(saveReqVO, course);
         courseMapper.updateById(course);
@@ -79,12 +87,21 @@ public class CourseServiceImpl implements CourseService {
         if (course == null) {
             throw exception(COURSE_NOT_EXISTS);
         }
+        fillCategoryName(Collections.singletonList(course));
         return course;
     }
 
     @Override
     public PageResult<CourseDO> getCoursePage(CoursePageReqVO pageReqVO) {
-        return courseMapper.selectPage(pageReqVO);
+        // 1. 解析分类筛选范围（包含所有子分类）
+        Collection<Long> categoryIds = resolveCategoryIds(pageReqVO.getCategoryId(), null);
+        if (categoryIds != null && categoryIds.isEmpty()) {
+            return new PageResult<>(Collections.emptyList(), 0L);
+        }
+        // 2. 分页查询，并填充分类名称
+        PageResult<CourseDO> pageResult = courseMapper.selectPage(pageReqVO, categoryIds);
+        fillCategoryName(pageResult.getList());
+        return pageResult;
     }
 
     @Override
@@ -104,7 +121,13 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public PageResult<AppCourseRespVO> getCoursePageForApp(AppCoursePageReqVO pageReqVO) {
-        // 1. 根据班期级过滤条件（城市/月份）收窄课程范围
+        // 1. 解析分类筛选范围（兼容旧版小程序按「证书类型」名称筛选）
+        Collection<Long> categoryIds = resolveCategoryIds(pageReqVO.getCategoryId(), pageReqVO.getCertificateType());
+        if (categoryIds != null && categoryIds.isEmpty()) {
+            return new PageResult<>(Collections.emptyList(), 0L);
+        }
+
+        // 2. 根据班期级过滤条件（城市/月份）收窄课程范围
         Collection<Long> filterCourseIds = null;
         if (StrUtil.isNotBlank(pageReqVO.getCity()) || StrUtil.isNotBlank(pageReqVO.getSessionMonth())) {
             // 城市在场地表上，先按城市查出班期 ID 范围；查不到说明该城市没有班期，直接返回空页
@@ -133,27 +156,29 @@ public class CourseServiceImpl implements CourseService {
             }
         }
 
-        // 2. 分页查询上架课程
-        PageResult<CourseDO> coursePage = courseMapper.selectPageForApp(pageReqVO, filterCourseIds);
+        // 3. 分页查询上架课程，并填充分类名称
+        PageResult<CourseDO> coursePage = courseMapper.selectPageForApp(
+                pageReqVO, filterCourseIds, categoryIds);
         if (coursePage.getList().isEmpty()) {
             return new PageResult<>(Collections.emptyList(), 0L);
         }
+        fillCategoryName(coursePage.getList());
 
-        // 3. 查询这批课程的所有 OPEN 班期
+        // 4. 查询这批课程的所有 OPEN 班期
         List<Long> courseIds = coursePage.getList().stream()
                 .map(CourseDO::getId).collect(Collectors.toList());
         List<CourseSessionDO> openSessions = courseSessionMapper.selectOpenByCourseIds(courseIds);
 
-        // 4. 查询这批班期的费用配置
+        // 5. 查询这批班期的费用配置
         List<Long> sessionIds = openSessions.stream()
                 .map(CourseSessionDO::getId).collect(Collectors.toList());
         Map<Long, SessionFeeConfigDO> feeConfigBySessionId = sessionFeeConfigMapper.selectBySessionIds(sessionIds)
                 .stream().collect(Collectors.toMap(SessionFeeConfigDO::getSessionId, f -> f, (a, b) -> a));
 
-        // 4.1 查询这批班期的场地信息（城市展示用）
+        // 5.1 查询这批班期的场地信息（城市展示用）
         Map<Long, SessionVenueDO> venueBySessionId = sessionVenueMapper.selectMapBySessionIds(sessionIds);
 
-        // 5. 构建辅助 Map：courseId -> 最近班期（已按 startDate asc 排序，取第一条）
+        // 6. 构建辅助 Map：courseId -> 最近班期（已按 startDate asc 排序，取第一条）
         Map<Long, CourseSessionDO> nearestSessionByCourseId = new LinkedHashMap<>();
         Map<Long, List<CourseSessionDO>> sessionsByCourseId = openSessions.stream()
                 .collect(Collectors.groupingBy(CourseSessionDO::getCourseId));
@@ -161,12 +186,15 @@ public class CourseServiceImpl implements CourseService {
             nearestSessionByCourseId.putIfAbsent(session.getCourseId(), session);
         }
 
-        // 6. 组装 VO
+        // 7. 组装 VO
         List<AppCourseRespVO> voList = coursePage.getList().stream().map(course -> {
             AppCourseRespVO vo = new AppCourseRespVO();
             vo.setId(course.getId());
             vo.setName(course.getName());
-            vo.setCertificateType(course.getCertificateType());
+            vo.setCategoryId(course.getCategoryId());
+            vo.setCategoryName(course.getCategoryName());
+            // 兼容旧版小程序：certificateType 继续返回分类名称
+            vo.setCertificateType(course.getCategoryName());
             vo.setCoverImage(course.getCoverImage());
 
             CourseSessionDO nearest = nearestSessionByCourseId.get(course.getId());
@@ -210,7 +238,10 @@ public class CourseServiceImpl implements CourseService {
         AppCourseDetailRespVO vo = new AppCourseDetailRespVO();
         vo.setId(course.getId());
         vo.setName(course.getName());
-        vo.setCertificateType(course.getCertificateType());
+        vo.setCategoryId(course.getCategoryId());
+        vo.setCategoryName(course.getCategoryName());
+        // 兼容旧版小程序：certificateType 继续返回分类名称
+        vo.setCertificateType(course.getCategoryName());
         vo.setCoverImage(course.getCoverImage());
         vo.setDescription(course.getDescription());
         vo.setEnrollmentConditionText(course.getEnrollmentConditionText());
@@ -246,6 +277,46 @@ public class CourseServiceImpl implements CourseService {
 
         vo.setOpenSessions(sessionVOs);
         return vo;
+    }
+
+    /**
+     * 解析课程分类筛选范围
+     *
+     * 优先按分类编号（含所有子分类），其次兼容旧版小程序按「证书类型」名称筛选。
+     *
+     * @return 分类编号集合；返回 null 表示不限制分类
+     */
+    private Collection<Long> resolveCategoryIds(Long categoryId, String legacyCertificateType) {
+        if (categoryId != null) {
+            return courseCategoryService.getSelfAndDescendantIds(categoryId);
+        }
+        if (StrUtil.isNotBlank(legacyCertificateType)) {
+            return courseCategoryService.getCategoryIdsByName(legacyCertificateType);
+        }
+        return null;
+    }
+
+    /**
+     * 批量填充课程的分类名称（非数据库字段）
+     */
+    private void fillCategoryName(List<CourseDO> courses) {
+        if (courses == null || courses.isEmpty()) {
+            return;
+        }
+        Set<Long> categoryIds = courses.stream()
+                .map(CourseDO::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (categoryIds.isEmpty()) {
+            return;
+        }
+        Map<Long, CourseCategoryDO> categoryMap = courseCategoryService.getCategoryMap(categoryIds);
+        courses.forEach(course -> {
+            CourseCategoryDO category = categoryMap.get(course.getCategoryId());
+            if (category != null) {
+                course.setCategoryName(category.getName());
+            }
+        });
     }
 
 }

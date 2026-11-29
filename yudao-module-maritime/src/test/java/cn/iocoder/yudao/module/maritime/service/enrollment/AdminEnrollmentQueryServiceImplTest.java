@@ -77,7 +77,7 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
     private EnrollmentDO insertEnrollment() {
         CourseDO course = CourseDO.builder()
                 .name("基本安全培训")
-                .certificateType("STCW")
+                .categoryId(1L)
                 .status(1)
                 .sortOrder(0)
                 .build();

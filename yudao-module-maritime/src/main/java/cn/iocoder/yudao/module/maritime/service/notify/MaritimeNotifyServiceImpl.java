@@ -84,6 +84,18 @@ public class MaritimeNotifyServiceImpl implements MaritimeNotifyService {
     }
 
     @Override
+    public void sendBalanceDiscount(Long memberId, String sessionName, String amount, String balance, String tip) {
+        sendStationNotify(memberId, NotifyTemplateCodeConstants.BALANCE_DISCOUNT,
+                Map.of("sessionName", sessionName, "amount", amount, "balance", balance, "tip", tip));
+    }
+
+    @Override
+    public void sendBalanceDiscountExpired(Long memberId, String sessionName, String balance) {
+        sendStationNotify(memberId, NotifyTemplateCodeConstants.BALANCE_DISCOUNT_EXPIRED,
+                Map.of("sessionName", sessionName, "balance", balance));
+    }
+
+    @Override
     public void sendEnrollCancelled(Long memberId, String sessionName, String reason) {
         sendStationNotify(memberId, NotifyTemplateCodeConstants.ENROLL_CANCELLED,
                 Map.of("sessionName", sessionName, "reason", reason));

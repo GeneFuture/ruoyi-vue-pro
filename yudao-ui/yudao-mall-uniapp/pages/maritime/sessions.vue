@@ -38,7 +38,7 @@
         v-for="item in state.pagination.list"
         :key="item.id"
         class="session-card ss-m-b-20"
-        @tap="goSession(item.id)"
+        @tap="goSession(item)"
       >
         <!-- 课程信息头 -->
         <view class="ss-flex ss-row-between ss-col-center">
@@ -74,19 +74,29 @@
             />
           </view>
           <text class="seat-text ss-m-l-16">
-            余位 {{ item.remainingCount }}/{{ item.maxStudents }}
+            {{ item.sessionType === 'CERT_UPDATE' ? '剩余' : '余位' }}
+            {{ item.remainingCount }}/{{ item.maxStudents }}
+            {{ item.sessionType === 'CERT_UPDATE' ? '单' : '' }}
           </text>
         </view>
 
         <!-- 底部：价格 + 拼团 -->
         <view class="ss-flex ss-row-between ss-col-center ss-m-t-20 card-footer">
-          <view class="ss-flex ss-col-center" v-if="item.depositAmount">
+          <view class="ss-flex ss-col-center" v-if="item.sessionType === 'CERT_UPDATE'">
+            <text class="price-label">费用</text>
+            <text class="price-num ss-m-l-8">
+              ¥{{ Number(item.priceFrom || 0).toFixed(0) }} 起
+            </text>
+          </view>
+          <view class="ss-flex ss-col-center" v-else-if="item.depositAmount">
             <text class="price-label">定金</text>
             <text class="price-num ss-m-l-8">¥{{ Number(item.depositAmount).toFixed(0) }}</text>
             <text class="groupon-badge ss-m-l-12" v-if="item.isGrouponEnabled">可拼团</text>
           </view>
           <view v-else />
-          <view class="go-btn">查看班期</view>
+          <view class="go-btn">
+            {{ item.sessionType === 'CERT_UPDATE' ? '去报名' : '查看班期' }}
+          </view>
         </view>
       </view>
     </view>
@@ -241,8 +251,13 @@
     resetAndLoad();
   }
 
-  function goSession(id) {
-    sheep.$router.go('/pages/maritime-sub/session-detail', { id });
+  function goSession(item) {
+    if (item.sessionType === 'CERT_UPDATE') {
+      // 合格证更新：开班计划里点击后进入证书合并报名页
+      sheep.$router.go('/pages/maritime-sub/cert-update', { id: item.id });
+      return;
+    }
+    sheep.$router.go('/pages/maritime-sub/session-detail', { id: item.id });
   }
 
   onLoad(() => {

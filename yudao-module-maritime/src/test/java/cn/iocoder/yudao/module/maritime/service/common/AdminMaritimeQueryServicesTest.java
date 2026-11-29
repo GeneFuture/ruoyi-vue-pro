@@ -149,7 +149,7 @@ public class AdminMaritimeQueryServicesTest extends BaseDbUnitTest {
 
     private void insertData() {
         CourseDO course = CourseDO.builder()
-                .name("基本安全培训").certificateType("STCW").status(1).sortOrder(0).build();
+                .name("基本安全培训").categoryId(1L).status(1).sortOrder(0).build();
         courseMapper.insert(course);
         CourseSessionDO session = CourseSessionDO.builder()
                 .courseId(course.getId()).sessionCode("STCW-202607-001").sessionName("A班")

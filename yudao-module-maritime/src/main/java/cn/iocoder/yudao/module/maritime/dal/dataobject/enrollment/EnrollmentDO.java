@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.*;
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import cn.iocoder.yudao.framework.mybatis.core.type.EncryptTypeHandler;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.SelectedOptionalFee;
+import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 
 /**
  * 报名管理 DO
@@ -67,9 +69,13 @@ public class EnrollmentDO extends BaseDO {
      */
     private BigDecimal depositAmountSnapshot;
     /**
-     * 尾款金额（元，= total_amount - deposit_amount_snapshot）
+     * 尾款金额（元，= total_amount - deposit_amount_snapshot - 拼团优惠 - 管理员尾款优惠）
      */
     private BigDecimal balanceAmount;
+    /**
+     * 累计管理员尾款优惠（元）
+     */
+    private BigDecimal balanceDiscountAmount;
     /**
      * 已支付金额（元，含定金+已付尾款）
      */
@@ -90,6 +96,11 @@ public class EnrollmentDO extends BaseDO {
      * 取消原因
      */
     private String cancelReason;
+    /**
+     * 合格证更新选中项快照（普通报名为空）
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<SelectedOptionalFee> selectedOptionalFees;
 
 
 }

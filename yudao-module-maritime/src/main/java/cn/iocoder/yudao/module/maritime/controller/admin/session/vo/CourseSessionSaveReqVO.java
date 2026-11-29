@@ -17,6 +17,9 @@ public class CourseSessionSaveReqVO {
     @NotNull(message = "课程ID不能为空")
     private Long courseId;
 
+    @Schema(description = "班期类型（NORMAL普通/CERT_UPDATE合格证更新），默认 NORMAL", example = "NORMAL")
+    private String sessionType;
+
     @Schema(description = "班期编号（系统自动生成，创建后不可修改，无需传入）", example = "C1-202610-001",
             accessMode = Schema.AccessMode.READ_ONLY)
     private String sessionCode;

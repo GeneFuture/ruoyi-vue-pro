@@ -7,6 +7,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
+import cn.iocoder.yudao.module.maritime.enums.CourseSessionTypeEnum;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -21,9 +22,16 @@ import cn.iocoder.yudao.module.maritime.controller.admin.session.vo.*;
 @Mapper
 public interface CourseSessionMapper extends BaseMapperX<CourseSessionDO> {
 
-    default PageResult<CourseSessionDO> selectPage(CourseSessionPageReqVO reqVO) {
-        return selectPage(reqVO, new LambdaQueryWrapperX<CourseSessionDO>()
+    /**
+     * 管理端班期分页
+     *
+     * @param reqVO     查询条件
+     * @param courseIds 课程范围（按课程分类筛选后收窄）；为空表示不限
+     */
+    default PageResult<CourseSessionDO> selectPage(CourseSessionPageReqVO reqVO, Collection<Long> courseIds) {
+        LambdaQueryWrapperX<CourseSessionDO> wrapper = new LambdaQueryWrapperX<CourseSessionDO>()
                 .eqIfPresent(CourseSessionDO::getCourseId, reqVO.getCourseId())
+                .eqIfPresent(CourseSessionDO::getSessionType, reqVO.getSessionType())
                 .eqIfPresent(CourseSessionDO::getSessionCode, reqVO.getSessionCode())
                 .likeIfPresent(CourseSessionDO::getSessionName, reqVO.getSessionName())
                 .eqIfPresent(CourseSessionDO::getDurationDays, reqVO.getDurationDays())
@@ -36,18 +44,32 @@ public interface CourseSessionMapper extends BaseMapperX<CourseSessionDO> {
                 .eqIfPresent(CourseSessionDO::getSessionStatus, reqVO.getSessionStatus())
                 .eqIfPresent(CourseSessionDO::getRemark, reqVO.getRemark())
                 .betweenIfPresent(CourseSessionDO::getCreateTime, reqVO.getCreateTime())
-                .orderByDesc(CourseSessionDO::getId));
+                .orderByDesc(CourseSessionDO::getId);
+        if (courseIds != null) {
+            wrapper.in(CourseSessionDO::getCourseId, courseIds);
+        }
+        return selectPage(reqVO, wrapper);
     }
 
-    /** 查询某课程下所有 OPEN 状态的班期，按开班日期升序 */
+    /**
+     * 查询某课程下所有可报名（OPEN 且未过报名截止）的班期，按开班日期升序
+     *
+     * 报名截止日当天仍可报名，截止日次日开始不再展示。
+     */
     default List<CourseSessionDO> selectOpenByCourseId(Long courseId) {
         return selectList(new LambdaQueryWrapperX<CourseSessionDO>()
                 .eq(CourseSessionDO::getCourseId, courseId)
                 .eq(CourseSessionDO::getSessionStatus, "OPEN")
+                .and(w -> w.eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.NORMAL.getType())
+                        .or().isNull(CourseSessionDO::getSessionType))
+                .and(w -> w.isNull(CourseSessionDO::getEnrollmentDeadline)
+                        .or().ge(CourseSessionDO::getEnrollmentDeadline, LocalDate.now()))
                 .orderByAsc(CourseSessionDO::getStartDate));
     }
 
-    /** 批量查询多个课程下所有 OPEN 状态的班期，按开班日期升序 */
+    /**
+     * 批量查询多个课程下所有可报名（OPEN 且未过报名截止）的班期，按开班日期升序
+     */
     default List<CourseSessionDO> selectOpenByCourseIds(Collection<Long> courseIds) {
         if (courseIds == null || courseIds.isEmpty()) {
             return Collections.emptyList();
@@ -55,6 +77,10 @@ public interface CourseSessionMapper extends BaseMapperX<CourseSessionDO> {
         return selectList(new LambdaQueryWrapperX<CourseSessionDO>()
                 .in(CourseSessionDO::getCourseId, courseIds)
                 .eq(CourseSessionDO::getSessionStatus, "OPEN")
+                .and(w -> w.eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.NORMAL.getType())
+                        .or().isNull(CourseSessionDO::getSessionType))
+                .and(w -> w.isNull(CourseSessionDO::getEnrollmentDeadline)
+                        .or().ge(CourseSessionDO::getEnrollmentDeadline, LocalDate.now()))
                 .orderByAsc(CourseSessionDO::getStartDate));
     }
 
@@ -67,6 +93,8 @@ public interface CourseSessionMapper extends BaseMapperX<CourseSessionDO> {
         LambdaQueryWrapperX<CourseSessionDO> wrapper = new LambdaQueryWrapperX<CourseSessionDO>()
                 .eq(CourseSessionDO::getSessionStatus, "OPEN")
                 .inIfPresent(CourseSessionDO::getId, sessionIds);
+        wrapper.and(w -> w.eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.NORMAL.getType())
+                .or().isNull(CourseSessionDO::getSessionType));
         if (startFrom != null && startTo != null) {
             wrapper.between(CourseSessionDO::getStartDate, startFrom, startTo);
         }
@@ -77,6 +105,8 @@ public interface CourseSessionMapper extends BaseMapperX<CourseSessionDO> {
     default List<CourseSessionDO> selectOpenList() {
         return selectList(new LambdaQueryWrapperX<CourseSessionDO>()
                 .eq(CourseSessionDO::getSessionStatus, "OPEN")
+                .and(w -> w.eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.NORMAL.getType())
+                        .or().isNull(CourseSessionDO::getSessionType))
                 .orderByAsc(CourseSessionDO::getStartDate));
     }
 
@@ -84,6 +114,8 @@ public interface CourseSessionMapper extends BaseMapperX<CourseSessionDO> {
     default List<CourseSessionDO> selectOpenByStartDateBetween(LocalDate start, LocalDate end) {
         return selectList(new LambdaQueryWrapperX<CourseSessionDO>()
                 .eq(CourseSessionDO::getSessionStatus, "OPEN")
+                .and(w -> w.eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.NORMAL.getType())
+                        .or().isNull(CourseSessionDO::getSessionType))
                 .between(CourseSessionDO::getStartDate, start, end)
                 .orderByAsc(CourseSessionDO::getStartDate));
     }
@@ -91,7 +123,9 @@ public interface CourseSessionMapper extends BaseMapperX<CourseSessionDO> {
     /** 统计招生中（OPEN）的班期数量 */
     default Long selectOpenCount() {
         return selectCount(new LambdaQueryWrapperX<CourseSessionDO>()
-                .eq(CourseSessionDO::getSessionStatus, "OPEN"));
+                .eq(CourseSessionDO::getSessionStatus, "OPEN")
+                .and(w -> w.eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.NORMAL.getType())
+                        .or().isNull(CourseSessionDO::getSessionType)));
     }
 
     /** CAS 原子加一：enrolled_count < max_students 时才更新，防并发超卖；返回影响行数 */

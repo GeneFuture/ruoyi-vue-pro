@@ -12,6 +12,15 @@ public interface ErrorCodeConstants {
     // ========== 课程模块 1-009-001-000 ==========
     ErrorCode COURSE_NOT_EXISTS = new ErrorCode(1_009_001_000, "课程不存在");
 
+    // ========== 课程分类模块 1-009-005-000 ==========
+    ErrorCode COURSE_CATEGORY_NOT_EXISTS = new ErrorCode(1_009_005_000, "课程分类不存在");
+    ErrorCode COURSE_CATEGORY_NAME_DUPLICATE = new ErrorCode(1_009_005_001, "同一上级下已存在该名称的课程分类");
+    ErrorCode COURSE_CATEGORY_PARENT_NOT_EXISTS = new ErrorCode(1_009_005_002, "上级课程分类不存在");
+    ErrorCode COURSE_CATEGORY_PARENT_ERROR = new ErrorCode(1_009_005_003, "不能设置自己为上级分类");
+    ErrorCode COURSE_CATEGORY_PARENT_IS_CHILD = new ErrorCode(1_009_005_004, "不能设置自己的子分类为上级分类");
+    ErrorCode COURSE_CATEGORY_EXISTS_CHILDREN = new ErrorCode(1_009_005_005, "存在子分类，无法删除");
+    ErrorCode COURSE_CATEGORY_EXISTS_COURSE = new ErrorCode(1_009_005_006, "分类下存在课程，无法删除");
+
     // ========== 班期模块 1-009-002-000 ==========
     ErrorCode SESSION_NOT_EXISTS = new ErrorCode(1_009_002_000, "班期不存在");
     ErrorCode SESSION_FEE_CONFIG_NOT_EXISTS = new ErrorCode(1_009_002_005, "班期费用配置不存在");
@@ -33,6 +42,9 @@ public interface ErrorCodeConstants {
     ErrorCode ENROLLMENT_STATUS_ERROR = new ErrorCode(1_009_003_007, "报名状态不正确，无法执行此操作");
     ErrorCode BALANCE_NOT_REQUIRED = new ErrorCode(1_009_003_008, "该报名无需支付尾款（已全额支付）");
     ErrorCode ENROLLMENT_DELETE_NOT_ALLOWED = new ErrorCode(1_009_003_009, "只有待支付定金的报名可以删除，其余请走取消/退费流程");
+    ErrorCode BALANCE_DISCOUNT_NOT_ALLOWED = new ErrorCode(1_009_003_010, "当前报名状态不允许尾款优惠");
+    ErrorCode BALANCE_DISCOUNT_EXCEEDED = new ErrorCode(1_009_003_011, "优惠金额不能超过当前尾款");
+    ErrorCode BALANCE_DISCOUNT_PAY_ORDER_CREATED = new ErrorCode(1_009_003_012, "学员已拉起支付，暂不能修改尾款金额，请等支付单过期后再操作");
 
     // ========== 拼团模块 1-009-004-000 ==========
     ErrorCode GROUPON_NOT_EXISTS = new ErrorCode(1_009_004_000, "拼团不存在");
@@ -84,5 +96,19 @@ public interface ErrorCodeConstants {
     // ========== 资金流水 1-009-015-000 ==========
     ErrorCode FINANCE_DATE_RANGE_INVALID = new ErrorCode(1_009_015_000, "资金流水日期范围不正确");
     ErrorCode FINANCE_DATE_RANGE_TOO_LARGE = new ErrorCode(1_009_015_001, "资金流水查询范围不能超过 366 天");
+
+    // ========== 合格证更新 1-009-016-000 ==========
+    ErrorCode CERT_UPDATE_SESSION_NOT_EXISTS = new ErrorCode(1_009_016_000, "合格证更新月班不存在");
+    ErrorCode CERT_UPDATE_CONFIG_EMPTY = new ErrorCode(1_009_016_001, "请至少配置一个证书项目");
+    ErrorCode CERT_UPDATE_ITEM_DUPLICATE = new ErrorCode(1_009_016_002, "同一证书只能选择一次");
+    ErrorCode CERT_UPDATE_ITEM_INVALID = new ErrorCode(1_009_016_003, "所选证书或日期不可报名");
+    ErrorCode CERT_UPDATE_DATE_CLOSED = new ErrorCode(1_009_016_004, "该日期已关闭报名");
+    ErrorCode CERT_UPDATE_DATE_EXPIRED = new ErrorCode(1_009_016_005, "该日期已过期");
+    ErrorCode CERT_UPDATE_DATE_DUPLICATE = new ErrorCode(1_009_016_006, "该证书的日期和时段已存在");
+    ErrorCode CERT_UPDATE_VERSION_CONFLICT = new ErrorCode(1_009_016_007, "配置已被他人修改，请刷新后重试");
+    ErrorCode CERT_UPDATE_DATE_IN_USE = new ErrorCode(1_009_016_008, "该日期已有报名，不能修改或删除，请改为关闭");
+    ErrorCode CERT_UPDATE_COPY_SOURCE_INVALID = new ErrorCode(1_009_016_009, "源月班不存在或不是合格证更新月班");
+    ErrorCode CERT_UPDATE_PERIOD_INVALID = new ErrorCode(1_009_016_010, "时段不正确");
+    ErrorCode CERT_UPDATE_COURSE_INVALID = new ErrorCode(1_009_016_011, "关联课程不存在");
 
 }

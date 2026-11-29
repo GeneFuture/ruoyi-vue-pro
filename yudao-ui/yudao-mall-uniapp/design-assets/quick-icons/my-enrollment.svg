@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <defs>
+    <linearGradient id="clip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#66D3A0"/>
+      <stop offset="1" stop-color="#2FA36B"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F3FAF5"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5BC98F"/>
+      <stop offset="1" stop-color="#249866"/>
+    </linearGradient>
+  </defs>
+  <path d="M78 126c20-38 68-56 116-46 48 10 88 46 96 92 8 46-18 92-62 110-44 18-100 8-138-28-36-34-40-88-12-128z" fill="#DFF5E3"/>
+  <ellipse cx="180" cy="296" rx="82" ry="13" fill="#BFDCCB" opacity="0.5"/>
+  <rect x="106" y="100" width="160" height="196" rx="30" fill="#BFDCCB" opacity="0.45"/>
+  <rect x="96" y="90" width="160" height="196" rx="30" fill="url(#paper)"/>
+  <rect x="148" y="72" width="56" height="34" rx="17" fill="url(#clip)"/>
+  <rect x="162" y="80" width="28" height="8" rx="4" fill="#FFFFFF" opacity="0.75"/>
+  <rect x="122" y="142" width="108" height="10" rx="5" fill="#C9DED2"/>
+  <rect x="122" y="168" width="84" height="10" rx="5" fill="#DCEBE2"/>
+  <rect x="122" y="194" width="96" height="10" rx="5" fill="#DCEBE2"/>
+  <circle cx="230" cy="238" r="34" fill="url(#badge)"/>
+  <path d="M214 238l11 11 21-24" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

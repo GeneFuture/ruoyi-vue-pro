@@ -3,6 +3,7 @@ package cn.iocoder.yudao.module.maritime.controller.admin.sessionFeeConfig.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.ExtraFeeItem;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.OptionalFeeItem;
 
 import java.util.*;
 import java.math.BigDecimal;
@@ -32,6 +33,9 @@ public class SessionFeeConfigRespVO {
 
     @Schema(description = "另行缴费项目（到校报到时缴纳，分必须 / 可选）")
     private List<ExtraFeeItem> extraFeeItems;
+
+    @Schema(description = "合格证更新可选证书费用项")
+    private List<OptionalFeeItem> optionalFeeItems;
 
     @Schema(description = "定金金额（元）", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("定金金额（元）")

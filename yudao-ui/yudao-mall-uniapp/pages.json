@@ -132,6 +132,18 @@
 					}
 				},
 				{
+					"path": "cert-update",
+					"style": {
+						"navigationBarTitleText": "合格证更新"
+					},
+					"meta": {
+						"auth": true,
+						"sync": true,
+						"title": "合格证更新",
+						"group": "海员培训"
+					}
+				},
+				{
 					"path": "enrollment",
 					"style": {
 						"navigationBarTitleText": "填写报名信息"

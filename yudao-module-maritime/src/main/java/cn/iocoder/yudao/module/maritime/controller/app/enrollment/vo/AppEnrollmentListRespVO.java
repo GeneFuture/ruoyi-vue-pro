@@ -1,11 +1,13 @@
 package cn.iocoder.yudao.module.maritime.controller.app.enrollment.vo;
 
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.SelectedOptionalFee;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Schema(description = "小程序 - 我的报名列表项 Response VO")
 @Data
@@ -38,6 +40,9 @@ public class AppEnrollmentListRespVO {
     @Schema(description = "学费总额（元）")
     private BigDecimal totalAmount;
 
+    @Schema(description = "累计尾款优惠（元）", example = "100.00")
+    private BigDecimal balanceDiscountAmount;
+
     @Schema(description = "是否全款报名（定金为 0 或 ≥ 学费）")
     private Boolean fullPayment;
 
@@ -48,5 +53,20 @@ public class AppEnrollmentListRespVO {
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
+
+    @Schema(description = "班期类型（NORMAL/CERT_UPDATE）")
+    private String sessionType;
+
+    @Schema(description = "退费申请状态（PENDING/APPROVED/REJECTED/REFUNDED），无退费记录时为空")
+    private String refundApplyStatus;
+
+    @Schema(description = "退款金额（元），审核通过后填写")
+    private BigDecimal refundAmount;
+
+    @Schema(description = "退款到账时间")
+    private LocalDateTime refundTime;
+
+    @Schema(description = "合格证更新选中项")
+    private List<SelectedOptionalFee> selectedOptionalFees;
 
 }

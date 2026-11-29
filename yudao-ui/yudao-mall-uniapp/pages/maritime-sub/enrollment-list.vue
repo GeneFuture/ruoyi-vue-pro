@@ -26,6 +26,27 @@
           {{ item.startDate }} 开班<text v-if="item.city"> · {{ item.city }}</text>
         </view>
         <view class="meta-row ss-m-t-10">报名单号 {{ item.enrollmentNo }}</view>
+        <view v-if="item.selectedOptionalFees?.length" class="selected-row ss-m-t-10">
+          <text class="selected-text ss-line-2">已选：{{ selectedText(item) }}</text>
+        </view>
+        <view v-if="item.refundApplyStatus" class="refund-row ss-flex ss-col-center ss-m-t-10">
+          <text class="refund-label">退费</text>
+          <text class="refund-status" :class="refundClass(item.refundApplyStatus)">
+            {{ refundText(item.refundApplyStatus) }}
+          </text>
+          <text v-if="item.refundAmount" class="refund-amount">
+            ¥{{ Number(item.refundAmount).toFixed(2) }}
+          </text>
+        </view>
+        <view
+          v-if="Number(item.balanceDiscountAmount || 0) > 0"
+          class="refund-row ss-flex ss-col-center ss-m-t-10"
+        >
+          <text class="refund-label">尾款优惠</text>
+          <text class="refund-status tag-success">
+            -¥{{ Number(item.balanceDiscountAmount).toFixed(2) }}
+          </text>
+        </view>
         <view class="ss-flex ss-row-between ss-col-center ss-m-t-16">
           <text class="time-text">{{
             sheep.$helper.timeFormat(item.createTime, 'yyyy-mm-dd hh:MM')
@@ -90,6 +111,34 @@
     if (status === 'CANCELLED') return 'tag-default';
     if (status === 'COMPLETED') return 'tag-success';
     return 'tag-primary';
+  }
+
+  const REFUND_STATUS_TEXT = {
+    PENDING: '审核中',
+    APPROVED: '退款中',
+    REFUNDED: '已退款',
+    REJECTED: '已拒绝',
+  };
+
+  function refundText(status) {
+    return REFUND_STATUS_TEXT[status] || status;
+  }
+
+  function refundClass(status) {
+    if (status === 'REFUNDED') return 'tag-success';
+    if (status === 'REJECTED') return 'tag-default';
+    return 'tag-warning';
+  }
+
+  function selectedText(item) {
+    return (item.selectedOptionalFees || [])
+      .map(
+        (fee) =>
+          `${fee.code} ${fee.date ? fee.date.slice(5) : ''} ${
+            fee.period === 'AM' ? '上午' : '下午'
+          }`,
+      )
+      .join('、');
   }
 
   async function getList() {
@@ -177,9 +226,42 @@
     background: #f5f5f5;
   }
 
+  .refund-row {
+    gap: 12rpx;
+  }
+
+  .refund-label {
+    color: #999;
+    font-size: 22rpx;
+  }
+
+  .refund-status {
+    padding: 2rpx 10rpx;
+    font-size: 22rpx;
+    border-radius: 6rpx;
+  }
+
+  .refund-amount {
+    color: #f83528;
+    font-size: 24rpx;
+    font-weight: 600;
+  }
+
   .meta-row {
     font-size: 24rpx;
     color: #999;
+  }
+
+  .selected-row {
+    padding: 10rpx 16rpx;
+    background: #f7f8fa;
+    border-radius: 8rpx;
+  }
+
+  .selected-text {
+    font-size: 22rpx;
+    color: #666;
+    line-height: 1.5;
   }
 
   .time-text {

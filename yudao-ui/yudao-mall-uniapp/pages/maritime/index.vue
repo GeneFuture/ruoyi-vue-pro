@@ -1,6 +1,6 @@
 <!-- 首页
      视觉风格：Apple 式布局语言（大字号居中标题 / 分区带交替 / 图片大圆角 / 克制的强调色 / 发丝分隔线）
-     楼层：品牌头 → 金刚区 → 近期开班 → 课程列表 → 我的消息 → 报名流程
+     楼层：品牌头 → 金刚区 → 课程列表 → 近期开班 → 我的消息 → 报名流程
      数据来源：GET /maritime/home/get 一次性聚合（平台统计 + 近期开班）；金刚区为页面静态入口
      本页样式对照 scripts/homepage-design-preview.html 的视觉稿实现，1px = 2rpx -->
 <template>
@@ -35,84 +35,24 @@
       </view>
     </view>
 
-    <!-- F1 金刚区：静态入口，不再由后台配置 -->
-    <view class="band">
-      <view class="menu-grid">
+    <!-- F1 金刚区：快速入口，白卡片 + 柔和插画 -->
+    <view class="quick-section">
+      <view class="quick-grid">
         <view
           v-for="item in QUICK_LINKS"
           :key="item.title"
-          class="menu-cell"
+          class="quick-card"
           hover-class="tap-hover"
           @tap="navigateByTarget(item)"
         >
-          <view class="menu-tile">
-            <text :class="item.icon" class="menu-tile-glyph" />
-          </view>
-          <text class="menu-label">{{ item.title }}</text>
+          <image class="quick-icon" :src="item.icon" mode="aspectFit" />
+          <text class="quick-card-title">{{ item.title }}</text>
+          <text class="quick-card-desc">{{ item.desc }}</text>
         </view>
       </view>
     </view>
 
-    <!-- F2 近期开班：图片主导的大卡片横滑 -->
-    <view v-if="state.home.upcomingSessions?.length" class="band">
-      <view class="floor-head">
-        <text class="floor-title">近期开班</text>
-        <text class="floor-link" @tap="goSessionTab">全部 ›</text>
-      </view>
-
-      <scroll-view scroll-x class="rail" :show-scrollbar="false">
-        <view class="rail-inner">
-          <view
-            v-for="session in state.home.upcomingSessions"
-            :key="session.id"
-            class="session"
-            hover-class="tap-hover"
-            @tap="goSession(session.id)"
-          >
-            <view class="session-cover">
-              <image
-                v-if="session.coverImage"
-                class="session-cover-img"
-                :src="session.coverImage"
-                mode="aspectFill"
-                lazy-load
-              />
-              <!-- 无封面时展示证书类型：不要重复课程名，卡片标题就在下面 -->
-              <text v-else class="session-cover-cert">{{ session.certificateType }}</text>
-              <text class="session-countdown">{{ countdownText(session.startDate) }}</text>
-            </view>
-
-            <view class="session-body">
-              <text class="session-name ss-line-2">{{ session.courseName }}</text>
-              <!-- 班期卡承担「什么时候 / 在哪 / 多少钱」，开班日期从课程卡移到这里 -->
-              <text class="session-meta ss-line-1">
-                {{ session.sessionName || session.sessionCode }} · {{ shortDate(session.startDate) }} 开班
-              </text>
-              <text class="session-meta ss-line-1">{{ sessionMetaText(session) }}</text>
-
-              <view class="seats">
-                <view class="seats-track">
-                  <view class="seats-fill" :style="{ width: seatPercent(session) + '%' }" />
-                </view>
-                <text class="seats-text">余 {{ session.remainingCount }}/{{ session.maxStudents }}</text>
-              </view>
-
-              <view v-if="session.tuitionAmount" class="session-foot">
-                <text class="price">¥{{ yuan(session.tuitionAmount) }}</text>
-                <text v-if="session.depositAmount" class="deposit">
-                  定金 ¥{{ yuan(session.depositAmount) }}
-                </text>
-              </view>
-              <text v-if="grouponSave(session)" class="session-save">
-                拼团立减 ¥{{ yuan(grouponSave(session)) }}
-              </text>
-            </view>
-          </view>
-        </view>
-      </scroll-view>
-    </view>
-
-    <!-- F3 课程列表：发丝分隔的扁平列表 -->
+    <!-- F2 课程列表：横向卡片，保留筛选与横滑加载 -->
     <view id="courseFloor" class="band">
       <view class="floor-head">
         <text class="floor-title">全部课程</text>
@@ -138,17 +78,18 @@
         </view>
       </scroll-view>
 
-      <!-- 首屏骨架 -->
-      <view v-if="state.firstLoading">
-        <view v-for="n in 3" :key="n" class="course">
-          <view class="course-thumb skeleton-block" />
-          <view class="course-main">
-            <view class="skeleton-line" style="width: 72%" />
-            <view class="skeleton-line" style="width: 42%; margin-top: 20rpx" />
-            <view class="skeleton-line" style="width: 56%; margin-top: 20rpx" />
+      <!-- 首屏骨架：横向卡片 -->
+      <scroll-view v-if="state.firstLoading" scroll-x class="rail" :show-scrollbar="false">
+        <view class="rail-inner">
+          <view v-for="n in 3" :key="n" class="course-card">
+            <view class="course-cover skeleton-block" />
+            <view class="course-body">
+              <view class="skeleton-line" style="width: 82%" />
+              <view class="skeleton-line" style="width: 46%; margin-top: 20rpx" />
+            </view>
           </view>
         </view>
-      </view>
+      </scroll-view>
 
       <template v-else>
         <s-empty
@@ -161,30 +102,56 @@
         />
 
         <view v-else>
-          <view
-            v-for="item in state.pagination.list"
-            :key="item.id"
-            class="course"
-            hover-class="tap-hover"
-            @tap="goCourse(item)"
+          <scroll-view
+            v-if="state.pagination.list.length > 0"
+            scroll-x
+            class="rail"
+            :show-scrollbar="false"
+            :lower-threshold="80"
+            @scrolltolower="onCourseRailLoadMore"
           >
-            <image class="course-thumb" :src="item.coverImage" mode="aspectFill" lazy-load />
-            <!-- 课程卡只展示课程本身：开班日期 / 上课地点 / 学费属于班期信息，
-                 统一由「近期开班」楼层和课程详情页承担，避免两张卡讲同一件事 -->
-            <view class="course-main">
-              <text class="course-name ss-line-2">{{ item.name }}</text>
-              <view class="course-foot">
-                <text class="course-cert">{{ item.certificateType }}</text>
-                <text
-                  v-if="item.sessionStatus"
-                  class="course-status"
-                  :class="{ 'course-status-open': item.sessionStatus === 'OPEN' }"
-                >
-                  {{ sessionStatusText(item.sessionStatus) }}
-                </text>
+            <view class="rail-inner">
+              <view
+                v-for="item in state.pagination.list"
+                :key="item.id"
+                class="course-card"
+                hover-class="tap-hover"
+                @tap="goCourse(item)"
+              >
+                <view class="course-cover">
+                  <image
+                    v-if="item.coverImage"
+                    class="course-cover-img"
+                    :src="item.coverImage"
+                    mode="aspectFill"
+                    lazy-load
+                  />
+                  <!-- 无封面时展示证书类型，卡片标题就在下面，不重复课程名 -->
+                  <text v-else class="course-cover-cert">{{ item.certificateType }}</text>
+                </view>
+                <view class="course-body">
+                  <!-- 课程卡只展示课程本身：开班日期 / 上课地点 / 学费属于班期信息，
+                       统一由「近期开班」楼层和课程详情页承担，避免两张卡讲同一件事 -->
+                  <text class="course-name ss-line-2">{{ item.name }}</text>
+                  <view class="course-foot">
+                    <text class="course-cert">{{ item.certificateType }}</text>
+                    <text
+                      v-if="item.sessionStatus"
+                      class="course-status"
+                      :class="{ 'course-status-open': item.sessionStatus === 'OPEN' }"
+                    >
+                      {{ sessionStatusText(item.sessionStatus) }}
+                    </text>
+                  </view>
+                </view>
+              </view>
+
+              <!-- 横滑到末尾：加载更多 -->
+              <view class="rail-tail" hover-class="tap-hover" @tap="onCourseRailLoadMore">
+                <text class="rail-tail-text">{{ railTailText }}</text>
               </view>
             </view>
-          </view>
+          </scroll-view>
         </view>
 
         <!-- 空态：区分「筛选无结果」与「全站无课程」，并给出下一步 -->
@@ -196,17 +163,63 @@
           actionText="清除筛选"
           @clickAction="onClearFilter"
         />
-
-        <uni-load-more
-          v-if="state.pagination.list.length > 0"
-          :status="state.loadStatus"
-          :content-text="{
-            contentdown: '上拉加载更多',
-            contentrefresh: '正在加载...',
-            contentnomore: '没有更多了',
-          }"
-        />
       </template>
+    </view>
+
+    <!-- F3 近期开班：平铺列表 -->
+    <view v-if="state.home.upcomingSessions?.length" class="band">
+      <view class="floor-head">
+        <text class="floor-title">近期开班</text>
+        <text class="floor-link" @tap="goSessionTab">全部 ›</text>
+      </view>
+
+      <view class="session-list">
+        <view
+          v-for="session in state.home.upcomingSessions"
+          :key="session.id"
+          class="session-row"
+          hover-class="tap-hover"
+          @tap="goSession(session.id)"
+        >
+          <view class="session-thumb">
+            <image
+              v-if="session.coverImage"
+              class="session-thumb-img"
+              :src="session.coverImage"
+              mode="aspectFill"
+              lazy-load
+            />
+            <text v-else class="session-thumb-cert">{{ session.certificateType }}</text>
+            <text class="session-countdown">{{ countdownText(session.startDate) }}</text>
+          </view>
+
+          <view class="session-main">
+            <text class="session-name ss-line-2">{{ session.courseName }}</text>
+            <!-- 班期卡承担「什么时候 / 在哪 / 多少钱」 -->
+            <text class="session-meta ss-line-1">
+              {{ session.sessionName || session.sessionCode }} · {{ shortDate(session.startDate) }} 开班
+            </text>
+            <text class="session-meta ss-line-1">{{ sessionMetaText(session) }}</text>
+
+            <view class="seats">
+              <view class="seats-track">
+                <view class="seats-fill" :style="{ width: seatPercent(session) + '%' }" />
+              </view>
+              <text class="seats-text">余 {{ session.remainingCount }}/{{ session.maxStudents }}</text>
+            </view>
+
+            <view v-if="session.tuitionAmount || session.depositAmount" class="session-foot">
+              <text v-if="session.tuitionAmount" class="price">¥{{ yuan(session.tuitionAmount) }}</text>
+              <text v-if="session.depositAmount" class="deposit">
+                定金 ¥{{ yuan(session.depositAmount) }}
+              </text>
+            </view>
+            <text v-if="grouponSave(session)" class="session-save">
+              拼团立减 ¥{{ yuan(grouponSave(session)) }}
+            </text>
+          </view>
+        </view>
+      </view>
     </view>
 
     <!-- F4 我的消息：最近 3 条，未登录或没有消息时整块隐藏 -->
@@ -234,9 +247,7 @@
       </view>
     </view>
 
-    <!-- F5 报名流程（静态引导）
-         注意：课程列表（F3）是无限分页的，本楼层排在它之后，
-         用户需滚完已加载的全部课程才能看到。 -->
+    <!-- F5 报名流程（静态引导） -->
     <view class="band band-last">
       <view class="floor-head">
         <text class="floor-title">报名流程</text>
@@ -259,7 +270,7 @@
 
 <script setup>
   import { computed, reactive } from 'vue';
-  import { onLoad, onShow, onPullDownRefresh, onReachBottom, onPageScroll } from '@dcloudio/uni-app';
+  import { onLoad, onShow, onPullDownRefresh, onPageScroll } from '@dcloudio/uni-app';
   import { concat } from 'lodash-es';
   import sheep from '@/sheep';
   import CourseApi from '@/sheep/api/maritime/course';
@@ -287,13 +298,26 @@
 
   /** 首页金刚区静态入口：首页配置功能已下线，入口固定在页面代码中维护 */
   const QUICK_LINKS = [
-    { title: '找课程', targetType: 'courseList', targetUrl: '', icon: 'cicon-search' },
-    { title: '开班计划', targetType: 'page', targetUrl: '/pages/maritime/sessions', icon: 'cicon-time' },
+    {
+      title: '找课程',
+      desc: '按证书选课',
+      targetType: 'courseList',
+      targetUrl: '',
+      icon: '/static/quick/course-search.png',
+    },
+    {
+      title: '开班计划',
+      desc: '近期开班',
+      targetType: 'page',
+      targetUrl: '/pages/maritime/sessions',
+      icon: '/static/quick/schedule-calendar.png',
+    },
     {
       title: '我的报名',
+      desc: '报名与进度',
       targetType: 'page',
       targetUrl: '/pages/maritime-sub/enrollment-list',
-      icon: 'cicon-order',
+      icon: '/static/quick/my-enrollment.png',
     },
   ];
 
@@ -343,6 +367,13 @@
       { label: '全部', value: '' },
       ...state.certTypes.map((t) => ({ label: t, value: t })),
     ];
+  });
+
+  /** 课程横滑列表末尾的加载提示 */
+  const railTailText = computed(() => {
+    if (state.loading) return '加载中…';
+    if (state.loadStatus === 'noMore') return '没有更多了';
+    return '加载更多 ›';
   });
 
   /** 开班日期简写：2026-09-27 → 09-27 */
@@ -559,10 +590,11 @@
     );
   });
 
-  onReachBottom(() => {
+  /** 课程横滑到末尾时加载下一页（课程列表改为横向平铺后，不再使用页面触底加载） */
+  function onCourseRailLoadMore() {
     if (state.loadStatus === 'noMore' || state.loading) return;
     getList();
-  });
+  }
 </script>
 
 <style lang="scss" scoped>
@@ -737,51 +769,57 @@
   // ============================================================
   //  F1 金刚区（静态入口）
   // ============================================================
-  .menu-grid {
-    display: flex;
-    justify-content: space-between;
-    padding: 2rpx 0 4rpx;
+  // 白色卡片直接落在页面灰底上
+  .quick-section {
+    margin: 24rpx 24rpx 0;
   }
 
-  .menu-cell {
+  .quick-grid {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .quick-card {
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 33.3333%;
-    padding: 0 8rpx;
-    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    padding: 14rpx 10rpx 18rpx;
+    background: #ffffff;
+    border-radius: 24rpx;
+    border: 1rpx solid rgba(31, 45, 61, 0.04);
+    box-shadow: 0 2rpx 8rpx rgba(31, 45, 61, 0.05);
   }
 
-  .menu-tile {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 120rpx;
-    height: 120rpx;
-    border-radius: 28rpx;
-    background: linear-gradient(180deg, #fbfbfd 0%, #f0f2f7 100%);
-    border: 1rpx solid rgba(29, 29, 31, 0.04);
-    box-shadow:
-      0 10rpx 24rpx rgba(16, 24, 40, 0.06),
-      inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
+  .quick-card + .quick-card {
+    margin-left: 16rpx;
   }
 
-  .menu-tile-glyph {
-    font-size: 56rpx;
-    color: var(--ui-BG-Main);
+  .quick-icon {
+    width: 140rpx;
+    height: 140rpx;
+    flex-shrink: 0;
   }
 
-  .menu-label {
-    margin-top: 16rpx;
+  .quick-card-title {
+    margin-top: 8rpx;
     font-size: 26rpx;
-    font-weight: 500;
-    letter-spacing: 0.01em;
-    color: $ink-2;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #1b2a4a;
+    text-align: center;
+  }
+
+  .quick-card-desc {
+    margin-top: 4rpx;
+    font-size: 20rpx;
+    color: #8a8f99;
     text-align: center;
   }
 
   // ============================================================
-  //  F2 近期开班
+  //  F2 课程列表（横向卡片）
   // ============================================================
   .rail {
     margin: 0 (-$side);
@@ -794,10 +832,10 @@
     padding: 0 $side 8rpx;
   }
 
-  .session {
+  .course-card {
     display: inline-flex;
     flex-direction: column;
-    width: 520rpx;
+    width: 460rpx;
     margin-right: 20rpx;
     border-radius: 28rpx;
     background: $band;
@@ -808,145 +846,94 @@
     border: 1rpx solid rgba(29, 29, 31, 0.04);
   }
 
-  .session-cover {
+  .course-cover {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 296rpx;
+    height: 260rpx;
     background: linear-gradient(135deg, #2e6bff, #0b3b8c);
   }
 
-  .session-cover-img {
+  .course-cover-img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
   }
 
-  .session-cover-cert {
-    font-size: 48rpx;
+  .course-cover-cert {
+    padding: 0 32rpx;
+    font-size: 40rpx;
     font-weight: 600;
     letter-spacing: 0.04em;
     color: rgba(255, 255, 255, 0.92);
     text-align: center;
-    padding: 0 40rpx;
   }
 
-  // 底部遮罩：让倒计时压图后依然可读
-  .session-cover::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 128rpx;
-    background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.42));
+  .course-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 24rpx 26rpx 26rpx;
   }
 
-  .session-countdown {
-    position: absolute;
-    z-index: 1;
-    left: 20rpx;
-    bottom: 18rpx;
-    padding: 7rpx 16rpx;
-    border-radius: 999rpx;
-    background: rgba(0, 0, 0, 0.26);
-    border: 1rpx solid rgba(255, 255, 255, 0.18);
-    font-size: 22rpx;
-    font-weight: 500;
-    letter-spacing: 0.015em;
-    color: #fff;
-  }
-
-  .session-body {
-    padding: 30rpx;
-  }
-
-  .session-name {
+  .course-name {
     display: block;
-    font-size: 33rpx;
+    font-size: 30rpx;
     font-weight: 600;
     letter-spacing: -0.018em;
-    line-height: 1.3;
+    line-height: 1.34;
     color: $ink;
   }
 
-  // 班期卡有两行 meta（班级名+开班日期 / 城市+天数），行内收紧、与标题拉开
-  .session-meta {
-    display: block;
-    margin-top: 8rpx;
-    font-size: 24rpx;
-    color: $ink-2;
-  }
-
-  .session-name + .session-meta {
-    margin-top: 16rpx;
-  }
-
-  .seats {
+  // foot 的 margin-top:auto，让状态角标始终贴右下角
+  .course-foot {
     display: flex;
     align-items: center;
-    margin-top: 24rpx;
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: 20rpx;
   }
 
-  .seats-track {
-    flex: 1;
-    height: 6rpx;
-    border-radius: 3rpx;
-    background: $line;
-    overflow: hidden;
-  }
-
-  .seats-fill {
-    height: 100%;
-    border-radius: 3rpx;
-    background: linear-gradient(90deg, var(--ui-BG-Main), #6fa2ff);
-  }
-
-  .seats-text {
-    margin-left: 14rpx;
-    font-size: 22rpx;
-    color: $ink-2;
-    flex-shrink: 0;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .session-foot {
-    display: flex;
-    align-items: baseline;
-    margin-top: 22rpx;
-  }
-
-  .price {
-    font-size: 42rpx;
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    color: $ink;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .deposit {
-    margin-left: 14rpx;
-    font-size: 24rpx;
-    color: $ink-2;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .session-save {
-    display: inline-block;
-    margin-top: 10rpx;
+  .course-cert {
     padding: 5rpx 14rpx;
     border-radius: 999rpx;
-    background: rgba(255, 59, 48, 0.08);
-    font-size: 23rpx;
-    font-weight: 500;
-    color: var(--ui-price);
+    background: #f5f5f7;
+    font-size: 22rpx;
+    color: $ink-2;
   }
 
-  // ============================================================
-  //  F3 课程列表
-  // ============================================================
+  // 招生中给绿色，其余状态（名额已满 / 已截止 / 已结班）统一用灰色，
+  // 避免用同一种强调色表达"可报名"和"不能报名"两种相反含义
+  .course-status {
+    font-size: 23rpx;
+    font-weight: 500;
+    color: $ink-3;
+
+    &-open {
+      color: var(--ui-success);
+    }
+  }
+
+  // 横滑列表末尾的加载提示
+  .rail-tail {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 180rpx;
+    flex-shrink: 0;
+    white-space: normal;
+    scroll-snap-align: start;
+  }
+
+  .rail-tail-text {
+    font-size: 24rpx;
+    line-height: 1.5;
+    color: $ink-3;
+    text-align: center;
+  }
+
   .chips {
     margin: 0 (-$side) 10rpx;
     white-space: nowrap;
@@ -978,36 +965,71 @@
     }
   }
 
-  .course {
+  // ============================================================
+  //  F3 近期开班（平铺列表）
+  // ============================================================
+  .session-row {
     position: relative;
     display: flex;
-    align-items: center;
     padding: 30rpx 0;
   }
 
-  // 分隔线内缩到文字左边缘（176rpx 缩略图 + 28rpx 间距），不通栏
-  .course + .course::before {
+  // 分隔线内缩到文字左边缘（200rpx 缩略图 + 28rpx 间距），不通栏
+  .session-row + .session-row::before {
     content: '';
     position: absolute;
     top: 0;
-    left: 204rpx;
+    left: 228rpx;
     right: 0;
     height: 1rpx;
     background: $line;
   }
 
-  .course-thumb {
-    width: 176rpx;
-    height: 176rpx;
-    border-radius: 28rpx;
-    background: $band;
-    border: 1rpx solid rgba(29, 29, 31, 0.04);
+  .session-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 200rpx;
+    height: 200rpx;
+    border-radius: 24rpx;
+    background: linear-gradient(135deg, #2e6bff, #0b3b8c);
+    overflow: hidden;
     flex-shrink: 0;
   }
 
-  // 纵向排列 + foot 的 margin-top:auto，让状态角标始终贴右下角，
-  // 标题一行或两行时整行高度都保持一致
-  .course-main {
+  .session-thumb-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .session-thumb-cert {
+    padding: 0 24rpx;
+    font-size: 32rpx;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: rgba(255, 255, 255, 0.92);
+    text-align: center;
+  }
+
+  .session-countdown {
+    position: absolute;
+    z-index: 1;
+    left: 10rpx;
+    bottom: 10rpx;
+    padding: 4rpx 10rpx;
+    border-radius: 999rpx;
+    background: rgba(0, 0, 0, 0.26);
+    border: 1rpx solid rgba(255, 255, 255, 0.18);
+    font-size: 20rpx;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: #fff;
+  }
+
+  .session-main {
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -1015,41 +1037,85 @@
     margin-left: 28rpx;
   }
 
-  .course-name {
+  .session-name {
     display: block;
-    font-size: 32rpx;
+    font-size: 31rpx;
     font-weight: 600;
     letter-spacing: -0.018em;
-    line-height: 1.34;
+    line-height: 1.32;
     color: $ink;
   }
 
-  .course-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: auto;
-    padding-top: 14rpx;
-  }
-
-  .course-cert {
-    padding: 5rpx 14rpx;
-    border-radius: 999rpx;
-    background: #f5f5f7;
-    font-size: 22rpx;
+  // 班期卡有两行 meta（班级名+开班日期 / 城市+天数），行内收紧、与标题拉开
+  .session-meta {
+    display: block;
+    margin-top: 7rpx;
+    font-size: 23rpx;
     color: $ink-2;
   }
 
-  // 招生中给绿色，其余状态（名额已满 / 已截止 / 已结班）统一用灰色，
-  // 避免用同一种强调色表达"可报名"和"不能报名"两种相反含义
-  .course-status {
-    font-size: 23rpx;
-    font-weight: 500;
-    color: $ink-3;
+  .session-name + .session-meta {
+    margin-top: 12rpx;
+  }
 
-    &-open {
-      color: var(--ui-success);
-    }
+  .seats {
+    display: flex;
+    align-items: center;
+    margin-top: 16rpx;
+  }
+
+  .seats-track {
+    flex: 1;
+    height: 6rpx;
+    border-radius: 3rpx;
+    background: $line;
+    overflow: hidden;
+  }
+
+  .seats-fill {
+    height: 100%;
+    border-radius: 3rpx;
+    background: linear-gradient(90deg, var(--ui-BG-Main), #6fa2ff);
+  }
+
+  .seats-text {
+    margin-left: 14rpx;
+    font-size: 22rpx;
+    color: $ink-2;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .session-foot {
+    display: flex;
+    align-items: baseline;
+    margin-top: 12rpx;
+  }
+
+  .price {
+    font-size: 34rpx;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: $ink;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .deposit {
+    margin-left: 12rpx;
+    font-size: 22rpx;
+    color: $ink-2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .session-save {
+    align-self: flex-start;
+    margin-top: 8rpx;
+    padding: 4rpx 12rpx;
+    border-radius: 999rpx;
+    background: rgba(255, 59, 48, 0.08);
+    font-size: 22rpx;
+    font-weight: 500;
+    color: var(--ui-price);
   }
 
   // ---- 骨架屏 ----

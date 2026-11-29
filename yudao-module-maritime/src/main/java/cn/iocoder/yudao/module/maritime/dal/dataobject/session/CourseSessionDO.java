@@ -32,6 +32,32 @@ public class CourseSessionDO extends BaseDO {
      */
     private Long courseId;
     /**
+     * 课程名称（非数据库字段，管理端列表查询时批量填充）
+     */
+    @TableField(exist = false)
+    private String courseName;
+    /**
+     * 课程分类ID（非数据库字段，管理端列表查询时批量填充）
+     */
+    @TableField(exist = false)
+    private Long categoryId;
+    /**
+     * 课程分类名称（非数据库字段，管理端列表查询时批量填充）
+     */
+    @TableField(exist = false)
+    private String categoryName;
+    /**
+     * 学校名称（非数据库字段，取自班期场地信息，管理端列表查询时批量填充）
+     */
+    @TableField(exist = false)
+    private String schoolName;
+    /**
+     * 班期类型（NORMAL 普通班期 / CERT_UPDATE 合格证更新月班）
+     *
+     * 枚举 {@link cn.iocoder.yudao.module.maritime.enums.CourseSessionTypeEnum}
+     */
+    private String sessionType;
+    /**
      * 班期编号（系统自动生成，格式：C{课程ID 36进制}-{开班年月}-{3位序号}，如 C1-202610-001；创建后不可修改）
      */
     private String sessionCode;

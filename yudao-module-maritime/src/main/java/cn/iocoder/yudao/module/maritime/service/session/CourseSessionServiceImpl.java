@@ -11,7 +11,9 @@ import cn.iocoder.yudao.module.maritime.controller.app.session.vo.AppActiveGroup
 import cn.iocoder.yudao.module.maritime.controller.app.session.vo.AppSessionDetailRespVO;
 import cn.iocoder.yudao.module.maritime.controller.app.session.vo.AppSessionPageReqVO;
 import cn.iocoder.yudao.module.maritime.controller.app.session.vo.AppSessionRespVO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseCategoryDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseDO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.OptionalFeeItem;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.feeTemplate.FeeTemplateDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.grouponRecord.GrouponRecordDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
@@ -22,6 +24,8 @@ import cn.iocoder.yudao.module.maritime.dal.mysql.grouponRecord.GrouponRecordMap
 import cn.iocoder.yudao.module.maritime.dal.mysql.session.CourseSessionMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.sessionFeeConfig.SessionFeeConfigMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.sessionVenue.SessionVenueMapper;
+import cn.iocoder.yudao.module.maritime.enums.CourseSessionTypeEnum;
+import cn.iocoder.yudao.module.maritime.service.course.CourseCategoryService;
 import cn.iocoder.yudao.module.maritime.service.feeTemplate.FeeTemplateService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -34,11 +38,13 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -76,16 +82,24 @@ public class CourseSessionServiceImpl implements CourseSessionService {
     private CourseMapper courseMapper;
 
     @Resource
+    private CourseCategoryService courseCategoryService;
+
+    @Resource
     private SessionVenueMapper sessionVenueMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createCourseSession(CourseSessionSaveReqVO createReqVO) {
         CourseSessionDO courseSession = BeanUtils.toBean(createReqVO, CourseSessionDO.class);
+        // 班期类型：未传时按普通班期处理
+        if (StrUtil.isBlank(courseSession.getSessionType())) {
+            courseSession.setSessionType(CourseSessionTypeEnum.NORMAL.getType());
+        }
         // 已报名人数为系统维护的缓存值，新建班期一律从 0 起，不采信前端传值
         courseSession.setEnrolledCount(0);
         // 班期编号由系统生成，不采信前端传值
-        courseSession.setSessionCode(generateSessionCode(courseSession.getCourseId(), courseSession.getStartDate()));
+        courseSession.setSessionCode(generateSessionCode(courseSession.getCourseId(),
+                courseSession.getStartDate(), courseSession.getSessionType()));
         courseSessionMapper.insert(courseSession);
 
         // 费用配置：选择费用模板时快照复制模板内容；否则创建零值占位配置，运营后续在费用配置页面补充
@@ -159,13 +173,20 @@ public class CourseSessionServiceImpl implements CourseSessionService {
      * 3. 查询时包含已软删除的班期，编号一经使用不再复用，避免 (session_code, deleted) 唯一键在重复删除时冲突；
      * 4. 通过锁定课程行串行化同一课程的并发新增，避免生成相同序号。
      */
-    private String generateSessionCode(Long courseId, LocalDate startDate) {
-        // 课程不存在时直接报错，同时用行锁保证同一课程下的并发新增串行执行
-        if (courseSessionMapper.lockCourseForUpdate(courseId) == null) {
-            throw exception(COURSE_NOT_EXISTS);
+    private String generateSessionCode(Long courseId, LocalDate startDate, String sessionType) {
+        // 合格证更新月班没有真实课程（course_id = 0），不锁课程行，使用 CU 前缀
+        String prefix;
+        if (CourseSessionTypeEnum.CERT_UPDATE.getType().equals(sessionType)
+                || (courseId != null && courseId == 0L)) {
+            prefix = "CU-" + startDate.format(SESSION_CODE_MONTH_FORMATTER) + "-";
+        } else {
+            // 课程不存在时直接报错，同时用行锁保证同一课程下的并发新增串行执行
+            if (courseSessionMapper.lockCourseForUpdate(courseId) == null) {
+                throw exception(COURSE_NOT_EXISTS);
+            }
+            String courseToken = Long.toString(courseId, 36).toUpperCase(Locale.ROOT);
+            prefix = "C" + courseToken + "-" + startDate.format(SESSION_CODE_MONTH_FORMATTER) + "-";
         }
-        String courseToken = Long.toString(courseId, 36).toUpperCase(Locale.ROOT);
-        String prefix = "C" + courseToken + "-" + startDate.format(SESSION_CODE_MONTH_FORMATTER) + "-";
         int maxSeq = courseSessionMapper.selectCodesByPattern(prefix + "%").stream()
                 .filter(code -> code != null && code.startsWith(prefix))
                 .map(code -> code.substring(prefix.length()))
@@ -192,6 +213,7 @@ public class CourseSessionServiceImpl implements CourseSessionService {
         feeConfig.setTuitionAmount(template.getTuitionAmount());
         feeConfig.setTuitionIncludesAccommodation(template.getTuitionIncludesAccommodation());
         feeConfig.setExtraFeeItems(template.getExtraFeeItems());
+        feeConfig.setOptionalFeeItems(template.getOptionalFeeItems());
         feeConfig.setDepositAmount(template.getDepositAmount());
         feeConfig.setIsGrouponEnabled(template.getIsGrouponEnabled());
         feeConfig.setGrouponDiscountAmount(template.getGrouponDiscountAmount());
@@ -206,12 +228,34 @@ public class CourseSessionServiceImpl implements CourseSessionService {
 
     @Override
     public CourseSessionDO getCourseSession(Long id) {
-        return courseSessionMapper.selectById(id);
+        CourseSessionDO session = courseSessionMapper.selectById(id);
+        if (session != null) {
+            fillCourseInfo(Collections.singletonList(session));
+        }
+        return session;
     }
 
     @Override
     public PageResult<CourseSessionDO> getCourseSessionPage(CourseSessionPageReqVO pageReqVO) {
-        return courseSessionMapper.selectPage(pageReqVO);
+        // 普通班期列表默认不混入合格证更新月班（后者有独立的管理页面）
+        if (StrUtil.isBlank(pageReqVO.getSessionType())) {
+            pageReqVO.setSessionType(CourseSessionTypeEnum.NORMAL.getType());
+        }
+        // 1. 按课程分类收窄课程范围（包含所有子分类）
+        Collection<Long> courseIds = null;
+        Collection<Long> categoryIds = resolveCategoryIds(pageReqVO.getCategoryId(), null);
+        if (categoryIds != null) {
+            courseIds = courseMapper.selectList(new LambdaQueryWrapperX<CourseDO>()
+                            .in(CourseDO::getCategoryId, categoryIds))
+                    .stream().map(CourseDO::getId).collect(Collectors.toSet());
+            if (courseIds.isEmpty()) {
+                return new PageResult<>(Collections.emptyList(), 0L);
+            }
+        }
+        // 2. 分页查询，并批量填充课程名称与分类名称
+        PageResult<CourseSessionDO> page = courseSessionMapper.selectPage(pageReqVO, courseIds);
+        fillCourseInfo(page.getList());
+        return page;
     }
 
     @Override
@@ -227,7 +271,8 @@ public class CourseSessionServiceImpl implements CourseSessionService {
     @Override
     public AppSessionDetailRespVO getCourseSessionForApp(Long id) {
         CourseSessionDO session = courseSessionMapper.selectById(id);
-        if (session == null) {
+        if (session == null
+                || CourseSessionTypeEnum.CERT_UPDATE.getType().equals(session.getSessionType())) {
             throw exception(SESSION_NOT_EXISTS);
         }
 
@@ -242,8 +287,12 @@ public class CourseSessionServiceImpl implements CourseSessionService {
 
         // 课程上下文与场地信息都是可选补充，缺失时保持为空即可，不影响班期本身可正常展示
         if (course != null) {
+            String categoryName = getCategoryName(course.getCategoryId());
             vo.setCourseName(course.getName());
-            vo.setCertificateType(course.getCertificateType());
+            vo.setCategoryId(course.getCategoryId());
+            vo.setCategoryName(categoryName);
+            // 兼容旧版小程序：certificateType 继续返回分类名称
+            vo.setCertificateType(categoryName);
             vo.setCoverImage(course.getCoverImage());
             vo.setDescription(course.getDescription());
             vo.setEnrollmentConditionText(course.getEnrollmentConditionText());
@@ -282,15 +331,47 @@ public class CourseSessionServiceImpl implements CourseSessionService {
 
     @Override
     public PageResult<AppSessionRespVO> getCourseSessionPageForApp(AppSessionPageReqVO reqVO) {
-        // 1. 证书类型筛选：先单表查课程，拿到 courseId 范围（避免 JOIN）
+        // 1. 课程分类筛选（兼容旧版小程序按「证书类型」名称筛选）：先单表查课程，拿到 courseId 范围（避免 JOIN）
         Set<Long> filteredCourseIds = null;
-        if (StrUtil.isNotBlank(reqVO.getCertificateType())) {
+        Collection<Long> categoryIds = resolveCategoryIds(reqVO.getCategoryId(), reqVO.getCertificateType());
+        if (categoryIds != null && categoryIds.isEmpty()) {
+            return new PageResult<>(Collections.emptyList(), 0L);
+        }
+        if (categoryIds != null) {
             filteredCourseIds = courseMapper.selectPublishedList().stream()
-                    .filter(course -> reqVO.getCertificateType().equals(course.getCertificateType()))
+                    .filter(course -> course.getCategoryId() != null && categoryIds.contains(course.getCategoryId()))
                     .map(CourseDO::getId)
                     .collect(Collectors.toSet());
             if (filteredCourseIds.isEmpty()) {
                 return new PageResult<>(Collections.emptyList(), 0L);
+            }
+        }
+
+        // 1.1 证书筛选时，合格证更新月班没有 course_id，需要按证书项关联的课程判断是否命中
+        Set<Long> matchedCertSessionIds = new HashSet<>();
+        if (filteredCourseIds != null) {
+            Set<Long> certCourseIdFilter = filteredCourseIds;
+            List<CourseSessionDO> certSessions = courseSessionMapper.selectList(
+                    new LambdaQueryWrapperX<CourseSessionDO>()
+                            .eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.CERT_UPDATE.getType())
+                            .eq(CourseSessionDO::getSessionStatus, "OPEN")
+                            .ge(CourseSessionDO::getStartDate, LocalDate.now()));
+            if (CollUtil.isNotEmpty(certSessions)) {
+                Map<Long, SessionFeeConfigDO> certFeeMap = sessionFeeConfigMapper.selectBySessionIds(
+                                certSessions.stream().map(CourseSessionDO::getId).collect(Collectors.toSet()))
+                        .stream().collect(Collectors.toMap(SessionFeeConfigDO::getSessionId,
+                                Function.identity(), (a, b) -> a));
+                certSessions.forEach(session -> {
+                    SessionFeeConfigDO certFeeConfig = certFeeMap.get(session.getId());
+                    if (certFeeConfig == null || CollUtil.isEmpty(certFeeConfig.getOptionalFeeItems())) {
+                        return;
+                    }
+                    boolean matched = certFeeConfig.getOptionalFeeItems().stream().anyMatch(item ->
+                            item.getCourseId() != null && certCourseIdFilter.contains(item.getCourseId()));
+                    if (matched) {
+                        matchedCertSessionIds.add(session.getId());
+                    }
+                });
             }
         }
 
@@ -303,7 +384,7 @@ public class CourseSessionServiceImpl implements CourseSessionService {
             }
         }
 
-        // 3. 分页查询招生中、未开班的班期
+        // 3. 分页查询招生中、未开班的班期（普通班期 + 合格证更新月班）
         LambdaQueryWrapperX<CourseSessionDO> wrapper = new LambdaQueryWrapperX<>();
         wrapper.eq(CourseSessionDO::getSessionStatus, "OPEN");
         wrapper.ge(CourseSessionDO::getStartDate, LocalDate.now());
@@ -313,7 +394,21 @@ public class CourseSessionServiceImpl implements CourseSessionService {
             wrapper.between(CourseSessionDO::getStartDate, yearMonth.atDay(1), yearMonth.atEndOfMonth());
         }
         if (filteredCourseIds != null) {
-            wrapper.in(CourseSessionDO::getCourseId, filteredCourseIds);
+            Set<Long> courseIdFilter = filteredCourseIds;
+            wrapper.and(w -> {
+                // 普通班期：按课程过滤
+                w.and(normal -> normal
+                        .and(type -> type.eq(CourseSessionDO::getSessionType,
+                                        CourseSessionTypeEnum.NORMAL.getType())
+                                .or().isNull(CourseSessionDO::getSessionType))
+                        .in(CourseSessionDO::getCourseId, courseIdFilter));
+                // 合格证更新月班：按证书项关联的课程命中过滤
+                if (!matchedCertSessionIds.isEmpty()) {
+                    w.or(cert -> cert
+                            .eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.CERT_UPDATE.getType())
+                            .in(CourseSessionDO::getId, matchedCertSessionIds));
+                }
+            });
         }
         wrapper.orderByAsc(CourseSessionDO::getStartDate);
         wrapper.orderByDesc(CourseSessionDO::getId);
@@ -326,6 +421,7 @@ public class CourseSessionServiceImpl implements CourseSessionService {
         Set<Long> courseIds = page.getList().stream().map(CourseSessionDO::getCourseId).collect(Collectors.toSet());
         Map<Long, CourseDO> courseMap = courseMapper.selectBatchIds(courseIds).stream()
                 .collect(Collectors.toMap(CourseDO::getId, Function.identity()));
+        fillCategoryName(courseMap.values());
         Set<Long> sessionIds = page.getList().stream().map(CourseSessionDO::getId).collect(Collectors.toSet());
         Map<Long, SessionFeeConfigDO> feeMap = sessionFeeConfigMapper.selectBySessionIds(sessionIds).stream()
                 .collect(Collectors.toMap(SessionFeeConfigDO::getSessionId, Function.identity(), (a, b) -> a));
@@ -341,8 +437,26 @@ public class CourseSessionServiceImpl implements CourseSessionService {
             CourseDO course = courseMap.get(session.getCourseId());
             if (course != null) {
                 vo.setCourseName(course.getName());
-                vo.setCertificateType(course.getCertificateType());
+                vo.setCategoryId(course.getCategoryId());
+                vo.setCategoryName(course.getCategoryName());
+                // 兼容旧版小程序：certificateType 继续返回分类名称
+                vo.setCertificateType(course.getCategoryName());
                 vo.setCoverImage(course.getCoverImage());
+            }
+            if (CourseSessionTypeEnum.CERT_UPDATE.getType().equals(session.getSessionType())) {
+                // 合格证更新月班没有课程：标题用月班名称，价格展示可报证书的最低价格
+                vo.setCourseName(StrUtil.blankToDefault(session.getSessionName(), "合格证更新"));
+                vo.setCategoryName("合格证更新");
+                vo.setCertificateType("合格证更新");
+                SessionFeeConfigDO certFeeConfig = feeMap.get(session.getId());
+                if (certFeeConfig != null && CollUtil.isNotEmpty(certFeeConfig.getOptionalFeeItems())) {
+                    vo.setPriceFrom(certFeeConfig.getOptionalFeeItems().stream()
+                            .filter(item -> !Boolean.FALSE.equals(item.getEnabled()))
+                            .map(OptionalFeeItem::getAmount)
+                            .filter(Objects::nonNull)
+                            .min(BigDecimal::compareTo)
+                            .orElse(null));
+                }
             }
             // 城市取自场地（未选学校的班期没有场地，城市留空）
             SessionVenueDO venue = venueMap.get(session.getId());
@@ -367,6 +481,90 @@ public class CourseSessionServiceImpl implements CourseSessionService {
         if (courseSessionMapper.selectById(id) == null) {
             throw exception(SESSION_NOT_EXISTS);
         }
+    }
+
+    /**
+     * 解析课程分类筛选范围：优先按分类编号（含子分类），其次兼容旧版按「证书类型」名称
+     *
+     * @return 分类编号集合；返回 null 表示不限制分类
+     */
+    private Collection<Long> resolveCategoryIds(Long categoryId, String legacyCertificateType) {
+        if (categoryId != null) {
+            return courseCategoryService.getSelfAndDescendantIds(categoryId);
+        }
+        if (StrUtil.isNotBlank(legacyCertificateType)) {
+            return courseCategoryService.getCategoryIdsByName(legacyCertificateType);
+        }
+        return null;
+    }
+
+    /**
+     * 批量填充课程的分类名称（非数据库字段）
+     */
+    private void fillCategoryName(Collection<CourseDO> courses) {
+        if (CollUtil.isEmpty(courses)) {
+            return;
+        }
+        Set<Long> categoryIds = courses.stream()
+                .map(CourseDO::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (categoryIds.isEmpty()) {
+            return;
+        }
+        Map<Long, CourseCategoryDO> categoryMap = courseCategoryService.getCategoryMap(categoryIds);
+        courses.forEach(course -> {
+            CourseCategoryDO category = categoryMap.get(course.getCategoryId());
+            if (category != null) {
+                course.setCategoryName(category.getName());
+            }
+        });
+    }
+
+    private String getCategoryName(Long categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        CourseCategoryDO category = courseCategoryService.getCategoryMap(
+                Collections.singleton(categoryId)).get(categoryId);
+        return category != null ? category.getName() : null;
+    }
+
+    /**
+     * 批量填充班期的课程名称与课程分类名称（均为非数据库字段）
+     */
+    private void fillCourseInfo(Collection<CourseSessionDO> sessions) {
+        if (CollUtil.isEmpty(sessions)) {
+            return;
+        }
+        // 学校名称：场地表与班期 1:1，批量查询后回填
+        Map<Long, SessionVenueDO> venueMap = sessionVenueMapper.selectMapBySessionIds(
+                sessions.stream().map(CourseSessionDO::getId).collect(Collectors.toSet()));
+        sessions.forEach(session -> {
+            SessionVenueDO venue = venueMap.get(session.getId());
+            if (venue != null) {
+                session.setSchoolName(venue.getCampusName());
+            }
+        });
+
+        Set<Long> courseIds = sessions.stream()
+                .map(CourseSessionDO::getCourseId)
+                .filter(courseId -> courseId != null && courseId > 0)
+                .collect(Collectors.toSet());
+        if (courseIds.isEmpty()) {
+            return;
+        }
+        Map<Long, CourseDO> courseMap = courseMapper.selectBatchIds(courseIds).stream()
+                .collect(Collectors.toMap(CourseDO::getId, Function.identity()));
+        fillCategoryName(courseMap.values());
+        sessions.forEach(session -> {
+            CourseDO course = courseMap.get(session.getCourseId());
+            if (course != null) {
+                session.setCourseName(course.getName());
+                session.setCategoryId(course.getCategoryId());
+                session.setCategoryName(course.getCategoryName());
+            }
+        });
     }
 
 }

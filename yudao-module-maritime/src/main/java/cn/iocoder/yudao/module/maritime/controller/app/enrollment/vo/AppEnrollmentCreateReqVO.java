@@ -7,6 +7,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.time.LocalDate;
+import java.util.List;
+
 @Schema(description = "小程序 - 创建报名 Request VO")
 @Data
 public class AppEnrollmentCreateReqVO {
@@ -36,5 +39,26 @@ public class AppEnrollmentCreateReqVO {
 
     @Schema(description = "拼团邀请码（joinGroupon=true 且加入已有拼团时传入，新建拼团时留空）", example = "GRP-ABCD1234")
     private String grouponInviteCode;
+
+    @Schema(description = "合格证更新选中的证书/日期；普通报名不传")
+    private List<SelectedFee> selectedFees;
+
+    @Schema(description = "合格证更新选中的证书/日期")
+    @Data
+    public static class SelectedFee {
+
+        @Schema(description = "证书代号", requiredMode = Schema.RequiredMode.REQUIRED, example = "Z01")
+        @NotBlank(message = "证书代号不能为空")
+        private String code;
+
+        @Schema(description = "上课日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2026-11-26")
+        @NotNull(message = "上课日期不能为空")
+        private LocalDate date;
+
+        @Schema(description = "时段（AM/PM）", requiredMode = Schema.RequiredMode.REQUIRED, example = "AM")
+        @NotBlank(message = "时段不能为空")
+        private String period;
+
+    }
 
 }

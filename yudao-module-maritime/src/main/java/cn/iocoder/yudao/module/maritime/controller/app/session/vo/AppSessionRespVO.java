@@ -16,10 +16,19 @@ public class AppSessionRespVO {
     @Schema(description = "课程编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long courseId;
 
+    @Schema(description = "班期类型（NORMAL普通 / CERT_UPDATE合格证更新）", example = "NORMAL")
+    private String sessionType;
+
     @Schema(description = "课程名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "STCW基本安全培训")
     private String courseName;
 
-    @Schema(description = "证书类型", example = "STCW")
+    @Schema(description = "课程分类编号", example = "1")
+    private Long categoryId;
+
+    @Schema(description = "课程分类名称", example = "适任培训")
+    private String categoryName;
+
+    @Schema(description = "证书类型（兼容旧版小程序，等同分类名称）", example = "STCW", deprecated = true)
     private String certificateType;
 
     @Schema(description = "课程封面图", example = "https://www.example.com/xxx.png")
@@ -60,6 +69,9 @@ public class AppSessionRespVO {
 
     @Schema(description = "报名定金（元）", example = "500.00")
     private BigDecimal depositAmount;
+
+    @Schema(description = "合格证更新起价（元，取可报证书最低价；普通班期为 null）", example = "200.00")
+    private BigDecimal priceFrom;
 
     @Schema(description = "是否开启拼团", example = "true")
     private Boolean isGrouponEnabled;

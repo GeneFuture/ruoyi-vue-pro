@@ -17,6 +17,12 @@ public class CourseSessionPageReqVO extends PageParam {
     @Schema(description = "课程ID", example = "8931")
     private Long courseId;
 
+    @Schema(description = "课程分类ID（包含其下所有子分类的课程）", example = "1")
+    private Long categoryId;
+
+    @Schema(description = "班期类型（NORMAL普通/CERT_UPDATE合格证更新）", example = "NORMAL")
+    private String sessionType;
+
     @Schema(description = "班期编号（如：2026-06-SH-001）")
     private String sessionCode;
 

@@ -25,6 +25,9 @@ public class AppRefundStatusRespVO {
     @Schema(description = "审核时间")
     private LocalDateTime approveTime;
 
+    @Schema(description = "退款到账时间（已退款时有值）")
+    private LocalDateTime refundTime;
+
     @Schema(description = "管理员备注（拒绝时含拒绝原因）")
     private String adminRemark;
 

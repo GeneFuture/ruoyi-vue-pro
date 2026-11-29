@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import cn.iocoder.yudao.framework.tenant.core.context.TenantContextHolder;
 import cn.iocoder.yudao.module.maritime.controller.app.home.vo.AppHomeRespVO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseCategoryDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.sessionFeeConfig.SessionFeeConfigDO;
@@ -16,6 +17,7 @@ import cn.iocoder.yudao.module.maritime.dal.mysql.session.CourseSessionMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.sessionFeeConfig.SessionFeeConfigMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.sessionVenue.SessionVenueMapper;
 import cn.iocoder.yudao.module.maritime.enums.EnrollmentStatusEnum;
+import cn.iocoder.yudao.module.maritime.service.course.CourseCategoryService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -73,6 +75,8 @@ public class AppHomeServiceImpl implements AppHomeService {
     private SessionFeeConfigMapper sessionFeeConfigMapper;
     @Resource
     private SessionVenueMapper sessionVenueMapper;
+    @Resource
+    private CourseCategoryService courseCategoryService;
     @Resource
     private StringRedisTemplate stringRedisTemplate;
 
@@ -141,6 +145,12 @@ public class AppHomeServiceImpl implements AppHomeService {
         Set<Long> courseIds = limited.stream().map(CourseSessionDO::getCourseId).collect(Collectors.toSet());
         Map<Long, CourseDO> courseMap = courseMapper.selectBatchIds(courseIds).stream()
                 .collect(Collectors.toMap(CourseDO::getId, Function.identity()));
+        // 课程分类：批量查询，供课程卡片展示分类名称
+        Map<Long, CourseCategoryDO> categoryMap = courseCategoryService.getCategoryMap(
+                courseMap.values().stream()
+                        .map(CourseDO::getCategoryId)
+                        .filter(categoryId -> categoryId != null)
+                        .collect(Collectors.toSet()));
         Set<Long> sessionIds = limited.stream().map(CourseSessionDO::getId).collect(Collectors.toSet());
         Map<Long, SessionFeeConfigDO> feeMap = sessionFeeConfigMapper.selectBySessionIds(sessionIds).stream()
                 .collect(Collectors.toMap(SessionFeeConfigDO::getSessionId, Function.identity(), (a, b) -> a));
@@ -155,8 +165,13 @@ public class AppHomeServiceImpl implements AppHomeService {
 
             CourseDO course = courseMap.get(session.getCourseId());
             if (course != null) {
+                CourseCategoryDO category = categoryMap.get(course.getCategoryId());
+                String categoryName = category != null ? category.getName() : null;
                 item.setCourseName(course.getName());
-                item.setCertificateType(course.getCertificateType());
+                item.setCategoryId(course.getCategoryId());
+                item.setCategoryName(categoryName);
+                // 兼容旧版小程序：certificateType 继续返回分类名称
+                item.setCertificateType(categoryName);
                 item.setCoverImage(course.getCoverImage());
             }
             // 城市取自场地（未选学校的班期没有场地，城市留空）

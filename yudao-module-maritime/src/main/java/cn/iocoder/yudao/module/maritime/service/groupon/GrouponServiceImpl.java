@@ -216,9 +216,13 @@ public class GrouponServiceImpl implements GrouponService {
             EnrollmentOrderDO paidDeposit = enrollmentOrderMapper.selectByEnrollmentIdAndTypeAndStatus(
                     enrollment.getId(), OrderTypeEnum.DEPOSIT.getType(), OrderStatusEnum.PAID.getStatus());
             BigDecimal deposit = paidDeposit != null ? paidDeposit.getAmount() : feeConfig.getDepositAmount();
+            // 管理员手动尾款优惠要一起扣掉，否则成团重算会把它冲掉
+            BigDecimal adminDiscount = enrollment.getBalanceDiscountAmount() != null
+                    ? enrollment.getBalanceDiscountAmount() : BigDecimal.ZERO;
             BigDecimal balance = feeConfig.getTuitionAmount()
                     .subtract(discount)
-                    .subtract(deposit);
+                    .subtract(deposit)
+                    .subtract(adminDiscount);
             if (balance.compareTo(BigDecimal.ZERO) < 0) {
                 balance = BigDecimal.ZERO;
             }

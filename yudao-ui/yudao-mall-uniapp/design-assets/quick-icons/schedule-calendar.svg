@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <defs>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFC762"/>
+      <stop offset="1" stop-color="#F2992F"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFF6E6"/>
+    </linearGradient>
+  </defs>
+  <path d="M78 126c20-38 68-56 116-46 48 10 88 46 96 92 8 46-18 92-62 110-44 18-100 8-138-28-36-34-40-88-12-128z" fill="#FFEFCF"/>
+  <ellipse cx="180" cy="292" rx="84" ry="13" fill="#EACF9E" opacity="0.5"/>
+  <rect x="126" y="82" width="16" height="48" rx="8" fill="#E7832A"/>
+  <rect x="218" y="82" width="16" height="48" rx="8" fill="#E7832A"/>
+  <rect x="100" y="112" width="176" height="180" rx="30" fill="#E8C98F" opacity="0.35"/>
+  <rect x="92" y="102" width="176" height="180" rx="30" fill="url(#body)"/>
+  <path d="M92 132c0-16.6 13.4-30 30-30h116c16.6 0 30 13.4 30 30v22H92v-22z" fill="url(#top)"/>
+  <path d="M122 110c18-10 88-12 116-2" stroke="#FFD98F" stroke-width="6" stroke-linecap="round" fill="none" opacity="0.8"/>
+  <circle cx="136" cy="196" r="10" fill="#F2C078"/>
+  <circle cx="180" cy="196" r="10" fill="#E8E2D8"/>
+  <circle cx="224" cy="196" r="10" fill="#E8E2D8"/>
+  <circle cx="136" cy="236" r="10" fill="#E8E2D8"/>
+  <circle cx="180" cy="236" r="10" fill="#F2992F"/>
+  <circle cx="224" cy="236" r="10" fill="#E8E2D8"/>
+</svg>

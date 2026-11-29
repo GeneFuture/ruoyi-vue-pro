@@ -17,7 +17,13 @@ public class AppCourseDetailRespVO {
     @Schema(description = "课程名称", requiredMode = Schema.RequiredMode.REQUIRED)
     private String name;
 
-    @Schema(description = "证书类型", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "课程分类编号", example = "1")
+    private Long categoryId;
+
+    @Schema(description = "课程分类名称", example = "适任培训")
+    private String categoryName;
+
+    @Schema(description = "证书类型（兼容旧版小程序，等同分类名称）", example = "STCW", deprecated = true)
     private String certificateType;
 
     @Schema(description = "封面图片URL")

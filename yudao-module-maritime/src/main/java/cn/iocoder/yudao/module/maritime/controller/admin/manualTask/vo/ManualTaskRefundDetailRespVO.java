@@ -38,6 +38,30 @@ public class ManualTaskRefundDetailRespVO {
     @Schema(description = "会员ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "247")
     private Long memberId;
 
+    @Schema(description = "报名应缴总额（元）", example = "3000.00")
+    private BigDecimal totalAmount;
+
+    @Schema(description = "实际已支付合计（元），退款金额不能超过该值", example = "1500.00")
+    private BigDecimal paidAmount;
+
+    @Schema(description = "其中：已付定金（元）", example = "500.00")
+    private BigDecimal depositPaidAmount;
+
+    @Schema(description = "其中：已付尾款（元）", example = "1000.00")
+    private BigDecimal balancePaidAmount;
+
+    @Schema(description = "其中：全款支付（元）", example = "0.00")
+    private BigDecimal fullPaidAmount;
+
+    @Schema(description = "尾款优惠（元）", example = "100.00")
+    private BigDecimal balanceDiscountAmount;
+
+    @Schema(description = "当前应付尾款（元）", example = "1400.00")
+    private BigDecimal balanceAmount;
+
+    @Schema(description = "报名状态", example = "DEPOSITED")
+    private String enrollmentStatus;
+
     @Schema(description = "关联支付订单ID", example = "2")
     private Long orderId;
 

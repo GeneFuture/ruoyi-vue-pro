@@ -20,8 +20,8 @@ public class CoursePageReqVO extends PageParam {
     @Schema(description = "课程名称", example = "STCW")
     private String name;
 
-    @Schema(description = "证书类型", example = "STCW")
-    private String certificateType;
+    @Schema(description = "课程分类编号（包含其下所有子分类的课程）", example = "1")
+    private Long categoryId;
 
     @Schema(description = "状态（0下架 1上架）", example = "1")
     private Integer status;

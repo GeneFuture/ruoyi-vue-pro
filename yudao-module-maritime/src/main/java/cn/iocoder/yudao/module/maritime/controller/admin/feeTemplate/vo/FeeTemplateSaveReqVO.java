@@ -7,6 +7,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.ExtraFeeItem;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.OptionalFeeItem;
 
 import java.util.List;
 
@@ -30,6 +31,9 @@ public class FeeTemplateSaveReqVO {
 
     @Schema(description = "另行缴费项目（到校报到时缴纳，分必须 / 可选）")
     private List<ExtraFeeItem> extraFeeItems;
+
+    @Schema(description = "合格证更新可选证书费用项（只配 code/name/amount/courseId）")
+    private List<OptionalFeeItem> optionalFeeItems;
 
     @Schema(description = "定金金额（元）", requiredMode = Schema.RequiredMode.REQUIRED, example = "300")
     @NotNull(message = "定金金额不能为空")

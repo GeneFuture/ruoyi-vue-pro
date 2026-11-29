@@ -20,10 +20,9 @@ public class CourseSaveReqVO {
     @Size(max = 100)
     private String name;
 
-    @Schema(description = "证书类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "STCW")
-    @NotBlank(message = "证书类型不能为空")
-    @Size(max = 50)
-    private String certificateType;
+    @Schema(description = "课程分类编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "课程分类不能为空")
+    private Long categoryId;
 
     @Schema(description = "封面图片URL", example = "https://example.com/cover.jpg")
     private String coverImage;

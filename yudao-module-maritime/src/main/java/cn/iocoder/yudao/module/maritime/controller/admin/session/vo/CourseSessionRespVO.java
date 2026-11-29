@@ -21,6 +21,25 @@ public class CourseSessionRespVO {
     @ExcelProperty("课程ID")
     private Long courseId;
 
+    @Schema(description = "课程名称", example = "STCW基本安全培训")
+    @ExcelProperty("课程")
+    private String courseName;
+
+    @Schema(description = "课程分类ID", example = "1")
+    private Long categoryId;
+
+    @Schema(description = "课程分类名称", example = "适任培训")
+    @ExcelProperty("课程类型")
+    private String categoryName;
+
+    @Schema(description = "学校名称", example = "青岛船员培训基地")
+    @ExcelProperty("学校名称")
+    private String schoolName;
+
+    @Schema(description = "班期类型（NORMAL普通/CERT_UPDATE合格证更新）", example = "NORMAL")
+    @ExcelProperty("班期类型")
+    private String sessionType;
+
     @Schema(description = "班期编号（如：2026-06-SH-001）", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("班期编号（如：2026-06-SH-001）")
     private String sessionCode;

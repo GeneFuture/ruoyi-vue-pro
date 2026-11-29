@@ -3,20 +3,27 @@ package cn.iocoder.yudao.module.maritime.service.manualTask;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.module.maritime.controller.admin.manualTask.vo.ManualTaskRefundDetailRespVO;
 import cn.iocoder.yudao.module.maritime.controller.admin.manualTask.vo.ManualTaskRefundResolveReqVO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollment.EnrollmentDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollmentOrder.EnrollmentOrderDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.manualTask.ManualTaskDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.refundApply.RefundApplyDO;
+import cn.iocoder.yudao.module.maritime.dal.mysql.enrollment.EnrollmentMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.enrollmentOrder.EnrollmentOrderMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.manualTask.ManualTaskMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.refundApply.RefundApplyMapper;
 import cn.iocoder.yudao.module.maritime.enums.ManualTaskStatusEnum;
 import cn.iocoder.yudao.module.maritime.enums.ManualTaskTypeEnum;
+import cn.iocoder.yudao.module.maritime.enums.OrderStatusEnum;
+import cn.iocoder.yudao.module.maritime.enums.OrderTypeEnum;
 import cn.iocoder.yudao.module.maritime.service.refundApply.RefundApplyService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static cn.iocoder.yudao.module.maritime.enums.ErrorCodeConstants.*;
@@ -44,6 +51,9 @@ public class ManualTaskRefundServiceImpl implements ManualTaskRefundService {
     private EnrollmentOrderMapper enrollmentOrderMapper;
 
     @Resource
+    private EnrollmentMapper enrollmentMapper;
+
+    @Resource
     private RefundApplyService refundApplyService;
 
     @Override
@@ -59,6 +69,39 @@ public class ManualTaskRefundServiceImpl implements ManualTaskRefundService {
         vo.setTaskReason(task.getReason());
         vo.setEnrollmentId(task.getEnrollmentId());
         vo.setMemberId(task.getMemberId());
+
+        // 报名金额与已支付明细：管理员退款时核对，退款金额不能超过实际已支付
+        EnrollmentDO enrollment = enrollmentMapper.selectById(task.getEnrollmentId());
+        BigDecimal depositPaid = BigDecimal.ZERO;
+        BigDecimal balancePaid = BigDecimal.ZERO;
+        BigDecimal fullPaid = BigDecimal.ZERO;
+        List<EnrollmentOrderDO> orders = enrollmentOrderMapper.selectListByEnrollmentId(task.getEnrollmentId());
+        for (EnrollmentOrderDO order : orders) {
+            if (!OrderStatusEnum.PAID.getStatus().equals(order.getOrderStatus())) {
+                continue;
+            }
+            if (OrderTypeEnum.DEPOSIT.getType().equals(order.getOrderType())) {
+                depositPaid = depositPaid.add(order.getAmount());
+            } else if (OrderTypeEnum.BALANCE.getType().equals(order.getOrderType())) {
+                balancePaid = balancePaid.add(order.getAmount());
+            } else if (OrderTypeEnum.FULL.getType().equals(order.getOrderType())) {
+                fullPaid = fullPaid.add(order.getAmount());
+            }
+        }
+        BigDecimal paidSum = depositPaid.add(balancePaid).add(fullPaid);
+        vo.setDepositPaidAmount(depositPaid);
+        vo.setBalancePaidAmount(balancePaid);
+        vo.setFullPaidAmount(fullPaid);
+        if (enrollment != null) {
+            vo.setTotalAmount(enrollment.getTotalAmount());
+            vo.setPaidAmount(enrollment.getPaidAmount() != null ? enrollment.getPaidAmount() : paidSum);
+            vo.setBalanceDiscountAmount(enrollment.getBalanceDiscountAmount());
+            vo.setBalanceAmount(enrollment.getBalanceAmount());
+            vo.setEnrollmentStatus(enrollment.getEnrollmentStatus());
+        } else {
+            vo.setPaidAmount(paidSum);
+        }
+
         Long orderId = task.getOrderId() != null ? task.getOrderId() : apply.getOrderId();
         vo.setOrderId(orderId);
 

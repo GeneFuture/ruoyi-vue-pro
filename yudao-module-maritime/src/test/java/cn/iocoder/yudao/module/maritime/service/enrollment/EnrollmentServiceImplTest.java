@@ -3,10 +3,13 @@ package cn.iocoder.yudao.module.maritime.service.enrollment;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.maritime.controller.app.enrollment.vo.AppEnrollmentCreateReqVO;
 import cn.iocoder.yudao.module.maritime.controller.app.enrollment.vo.AppEnrollmentCreateRespVO;
+import cn.iocoder.yudao.module.maritime.controller.app.enrollment.vo.AppEnrollmentListRespVO;
 import cn.iocoder.yudao.module.maritime.controller.app.enrollment.vo.AppRefundApplyReqVO;
 import cn.iocoder.yudao.module.maritime.controller.app.order.vo.AppPayOrderRespVO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollment.EnrollmentDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollmentOrder.EnrollmentOrderDO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.OptionalFeeDateOption;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.OptionalFeeItem;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.refundApply.RefundApplyDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.sessionFeeConfig.SessionFeeConfigDO;
@@ -18,6 +21,7 @@ import cn.iocoder.yudao.module.maritime.dal.mysql.sessionFeeConfig.SessionFeeCon
 import cn.iocoder.yudao.module.maritime.enums.ManualTaskTypeEnum;
 import cn.iocoder.yudao.module.maritime.mq.event.DepositPaidEvent;
 import cn.iocoder.yudao.module.maritime.mq.event.EnrollmentCreatedEvent;
+import cn.iocoder.yudao.module.maritime.service.balanceDiscount.BalanceDiscountService;
 import cn.iocoder.yudao.module.maritime.service.groupon.GrouponService;
 import cn.iocoder.yudao.module.maritime.service.manualTask.ManualTaskService;
 import cn.iocoder.yudao.module.maritime.service.refundApply.RefundApplyService;
@@ -36,6 +40,7 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
 import static cn.iocoder.yudao.framework.test.core.util.RandomUtils.randomLongId;
@@ -80,6 +85,8 @@ public class EnrollmentServiceImplTest extends BaseDbUnitTest {
     private GrouponService grouponService;
     @MockitoBean
     private RefundApplyService refundApplyService;
+    @MockitoBean
+    private BalanceDiscountService balanceDiscountService;
     @MockitoBean
     private ManualTaskService manualTaskService;
     @MockitoBean
@@ -127,6 +134,57 @@ public class EnrollmentServiceImplTest extends BaseDbUnitTest {
         return reqVO;
     }
 
+    private CourseSessionDO insertCertUpdateSession(int maxStudents, int enrolledCount) {
+        CourseSessionDO session = CourseSessionDO.builder()
+                .courseId(0L)
+                .sessionType("CERT_UPDATE")
+                .sessionCode("CU-" + randomLongId())
+                .sessionName("2026年11-12月合格证更新")
+                .durationDays(31)
+                .startDate(LocalDate.now().plusDays(1))
+                .endDate(LocalDate.now().plusDays(31))
+                .maxStudents(maxStudents)
+                .enrolledCount(enrolledCount)
+                .sessionStatus("OPEN")
+                .build();
+        courseSessionMapper.insert(session);
+        return session;
+    }
+
+    private SessionFeeConfigDO insertCertUpdateFeeConfig(Long sessionId, LocalDate z01Date, LocalDate z02Date) {
+        SessionFeeConfigDO feeConfig = SessionFeeConfigDO.builder()
+                .sessionId(sessionId)
+                .tuitionAmount(BigDecimal.ZERO)
+                .depositAmount(BigDecimal.ZERO)
+                .isGrouponEnabled(false)
+                .grouponDiscountAmount(BigDecimal.ZERO)
+                .grouponRequiredCount(3)
+                .grouponExpireHours(24)
+                .grouponFailDiscountAmount(BigDecimal.ZERO)
+                .isDepositRefundable(false)
+                .balanceDueDaysBeforeStart(0)
+                .optionalFeeItems(List.of(
+                        OptionalFeeItem.builder().code("Z01").name("基本安全更新")
+                                .amount(new BigDecimal("400.00")).enabled(true)
+                                .dateOptions(List.of(new OptionalFeeDateOption(z01Date.toString(), "AM", "OPEN")))
+                                .build(),
+                        OptionalFeeItem.builder().code("Z02").name("精通艇筏更新")
+                                .amount(new BigDecimal("200.00")).enabled(true)
+                                .dateOptions(List.of(new OptionalFeeDateOption(z02Date.toString(), "AM", "OPEN")))
+                                .build()))
+                .build();
+        sessionFeeConfigMapper.insert(feeConfig);
+        return feeConfig;
+    }
+
+    private AppEnrollmentCreateReqVO.SelectedFee selectedFee(String code, LocalDate date, String period) {
+        AppEnrollmentCreateReqVO.SelectedFee fee = new AppEnrollmentCreateReqVO.SelectedFee();
+        fee.setCode(code);
+        fee.setDate(date);
+        fee.setPeriod(period);
+        return fee;
+    }
+
     @Test
     public void testCreateEnrollmentForApp_success() {
         CourseSessionDO session = insertOpenSession(30, 5);
@@ -153,6 +211,37 @@ public class EnrollmentServiceImplTest extends BaseDbUnitTest {
         assertEquals(6, updatedSession.getEnrolledCount());
 
         // T09: 报名创建事件已发布
+        assertEquals(1, events.stream(EnrollmentCreatedEvent.class).count());
+    }
+
+    @Test
+    public void testCreateEnrollmentForApp_certUpdate_success() {
+        CourseSessionDO session = insertCertUpdateSession(30, 0);
+        LocalDate z01Date = LocalDate.now().plusDays(1);
+        LocalDate z02Date = LocalDate.now().plusDays(2);
+        insertCertUpdateFeeConfig(session.getId(), z01Date, z02Date);
+        AppEnrollmentCreateReqVO reqVO = buildCreateReqVO(session.getId());
+        reqVO.setSelectedFees(List.of(
+                selectedFee("Z01", z01Date, "AM"),
+                selectedFee("Z02", z02Date, "AM")));
+
+        AppEnrollmentCreateRespVO respVO = enrollmentService.createEnrollmentForApp(reqVO, randomLongId());
+
+        assertNotNull(respVO.getEnrollmentId());
+        assertEquals(0, new BigDecimal("600").compareTo(respVO.getDepositAmount()));
+
+        EnrollmentDO enrollment = enrollmentMapper.selectById(respVO.getEnrollmentId());
+        assertEquals(0, new BigDecimal("600").compareTo(enrollment.getTotalAmount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(enrollment.getDepositAmountSnapshot()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(enrollment.getBalanceAmount()));
+        assertEquals(2, enrollment.getSelectedOptionalFees().size());
+
+        EnrollmentOrderDO order = enrollmentOrderMapper.selectById(respVO.getOrderId());
+        assertEquals("FULL", order.getOrderType());
+        assertEquals(0, new BigDecimal("600").compareTo(order.getAmount()));
+
+        CourseSessionDO updatedSession = courseSessionMapper.selectById(session.getId());
+        assertEquals(1, updatedSession.getEnrolledCount());
         assertEquals(1, events.stream(EnrollmentCreatedEvent.class).count());
     }
 
@@ -198,6 +287,29 @@ public class EnrollmentServiceImplTest extends BaseDbUnitTest {
         // 同一身份证 + 同一班期再次报名，应被拒绝
         assertServiceException(() -> enrollmentService.createEnrollmentForApp(reqVO, randomLongId()),
                 ENROLLMENT_DUPLICATE);
+    }
+
+    @Test
+    public void testGetMyEnrollments_refundProgress() {
+        CourseSessionDO session = insertOpenSession(30, 0);
+        Long memberId = randomLongId();
+        EnrollmentDO enrollment = insertEnrollment(session.getId(), new BigDecimal("800.00"),
+                BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("800.00"), memberId);
+        enrollmentMapper.updateById(EnrollmentDO.builder().id(enrollment.getId())
+                .enrollmentStatus("CANCELLED").build());
+        refundApplyMapper.insert(RefundApplyDO.builder()
+                .enrollmentId(enrollment.getId()).orderId(randomLongId()).memberId(memberId)
+                .applyReason("测试退费").applyStatus("REFUNDED")
+                .refundAmount(new BigDecimal("800.00")).refundTime(LocalDateTime.now())
+                .build());
+
+        List<AppEnrollmentListRespVO> list = enrollmentService.getMyEnrollments(memberId);
+
+        // 退款完成后报名已取消，列表仍要能展示退费进度和金额
+        assertEquals(1, list.size());
+        assertEquals("REFUNDED", list.get(0).getRefundApplyStatus());
+        assertEquals(0, new BigDecimal("800.00").compareTo(list.get(0).getRefundAmount()));
+        assertNotNull(list.get(0).getRefundTime());
     }
 
     private EnrollmentDO insertEnrollment(Long sessionId, BigDecimal totalAmount, BigDecimal depositSnapshot,

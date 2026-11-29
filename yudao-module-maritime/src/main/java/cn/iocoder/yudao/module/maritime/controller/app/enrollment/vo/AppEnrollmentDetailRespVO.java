@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.maritime.controller.app.enrollment.vo;
 
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.SelectedOptionalFee;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -57,6 +58,15 @@ public class AppEnrollmentDetailRespVO {
     @Schema(description = "尾款（元）")
     private BigDecimal balanceAmount;
 
+    @Schema(description = "累计尾款优惠（元）", example = "100.00")
+    private BigDecimal balanceDiscountAmount;
+
+    @Schema(description = "尾款优惠原因")
+    private String balanceDiscountReason;
+
+    @Schema(description = "尾款优惠截止时间，为空表示长期有效")
+    private LocalDateTime balanceDiscountExpireTime;
+
     @Schema(description = "拼团优惠（元，仅成团后生效，已从尾款中抵扣）")
     private BigDecimal grouponDiscountAmount;
 
@@ -91,6 +101,12 @@ public class AppEnrollmentDetailRespVO {
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime createTime;
+
+    @Schema(description = "班期类型（NORMAL/CERT_UPDATE）")
+    private String sessionType;
+
+    @Schema(description = "合格证更新选中项")
+    private List<SelectedOptionalFee> selectedOptionalFees;
 
     // 订单列表
     @Schema(description = "订单列表")

@@ -1,5 +1,6 @@
 DELETE FROM `maritime_course_session`;
 DELETE FROM `maritime_course`;
+DELETE FROM `maritime_course_category`;
 DELETE FROM `maritime_session_fee_config`;
 DELETE FROM `maritime_session_venue`;
 DELETE FROM `maritime_school`;

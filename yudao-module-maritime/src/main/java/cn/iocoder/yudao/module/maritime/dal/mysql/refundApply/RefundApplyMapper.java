@@ -54,6 +54,30 @@ public interface RefundApplyMapper extends BaseMapperX<RefundApplyDO> {
                 .eq(RefundApplyDO::getApplyStatus, "PENDING"));
     }
 
+    /** 查报名下最新一条退费申请（含已拒绝/已退款，用于小程序展示退费进度） */
+    default RefundApplyDO selectLatestByEnrollmentId(Long enrollmentId) {
+        List<RefundApplyDO> list = selectList(new LambdaQueryWrapperX<RefundApplyDO>()
+                .eq(RefundApplyDO::getEnrollmentId, enrollmentId)
+                .orderByDesc(RefundApplyDO::getId)
+                .last("LIMIT 1"));
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    /** 批量查报名下最新一条退费申请：enrollmentId -> 最新申请 */
+    default Map<Long, RefundApplyDO> selectLatestMapByEnrollmentIds(Collection<Long> enrollmentIds) {
+        if (enrollmentIds == null || enrollmentIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<RefundApplyDO> list = selectList(new LambdaQueryWrapperX<RefundApplyDO>()
+                .in(RefundApplyDO::getEnrollmentId, enrollmentIds)
+                .orderByDesc(RefundApplyDO::getId));
+        Map<Long, RefundApplyDO> result = new HashMap<>();
+        for (RefundApplyDO apply : list) {
+            result.putIfAbsent(apply.getEnrollmentId(), apply);
+        }
+        return result;
+    }
+
     /** 开课 7 天窗口内是否存在退费申请（用于结算检查） */
     @Select("SELECT COUNT(*) > 0 FROM maritime_refund_apply " +
             "WHERE enrollment_id = #{enrollmentId} AND deleted = 0 AND create_time < #{beforeDate}")

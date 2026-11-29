@@ -25,7 +25,13 @@ public class AppSessionDetailRespVO {
     @Schema(description = "课程名称")
     private String courseName;
 
-    @Schema(description = "证书类型")
+    @Schema(description = "课程分类编号")
+    private Long categoryId;
+
+    @Schema(description = "课程分类名称")
+    private String categoryName;
+
+    @Schema(description = "证书类型（兼容旧版小程序，等同分类名称）", deprecated = true)
     private String certificateType;
 
     @Schema(description = "课程封面图片URL")

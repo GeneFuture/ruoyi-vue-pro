@@ -6,6 +6,7 @@ import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
 import lombok.*;
 
 import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.ExtraFeeItem;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.OptionalFeeItem;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -47,6 +48,11 @@ public class SessionFeeConfigDO extends BaseDO {
      */
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<ExtraFeeItem> extraFeeItems;
+    /**
+     * 合格证更新可选证书费用项（含当月 dateOptions）
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private List<OptionalFeeItem> optionalFeeItems;
     /**
      * 定金金额（元）
      */
