@@ -1,1 +1,0 @@
-import{At as a}from"./index-Dwjp5erB.js";var t=async s=>await a.get({url:"/system/social-user/page",params:s}),e=async s=>await a.get({url:"/system/social-user/get?id="+s}),r=async()=>await a.get({url:"/system/social-user/get-bind-list"});export{e as n,t as r,r as t};
