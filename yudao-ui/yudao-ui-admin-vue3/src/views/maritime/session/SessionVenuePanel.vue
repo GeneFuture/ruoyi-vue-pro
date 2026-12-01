@@ -93,7 +93,7 @@
 <script setup lang="ts">
 import { SessionVenueApi, SessionVenue } from '@/api/maritime/sessionVenue'
 import { SchoolApi, School } from '@/api/maritime/school'
-import { MapDialog } from '@/components/Map'
+import { MapDialog, reverseGeocodeRegion } from '@/components/Map'
 
 /**
  * 班期场地面板：内嵌于班期编辑表单，按班期加载/保存学校名称、地址、坐标与概况/教学/住宿信息
@@ -266,6 +266,38 @@ const onSchoolChange = async (name?: string) => {
   }
   applySchool(school)
   lastSchoolName.value = school.name
+  await fillMissingRegion(school)
+}
+
+/**
+ * 老学校数据可能没有省市区（字段是后加的）：有坐标时用逆地理编码自动补齐，
+ * 避免选了学校后省市区一直为空。
+ */
+const fillMissingRegion = async (school: School) => {
+  // 只有省市区齐全才跳过；缺任意一个都尝试补齐（直辖市 city 为空时按接口返回处理）
+  const hasCompleteRegion = ['province', 'city', 'district'].every((key) =>
+    String((school as Record<string, unknown>)[key] ?? '').trim()
+  )
+  if (hasCompleteRegion) {
+    return
+  }
+  const region = await reverseGeocodeRegion(school.longitude, school.latitude)
+  if (!region) {
+    return
+  }
+  // 异步返回时用户可能已切换学校，避免把旧学校的结果填到新选择上
+  if (formData.value.campusName !== school.name) {
+    return
+  }
+  if (!String(formData.value.province ?? '').trim() && region.province) {
+    formData.value.province = region.province
+  }
+  if (!String(formData.value.city ?? '').trim() && region.city) {
+    formData.value.city = region.city
+  }
+  if (!String(formData.value.district ?? '').trim() && region.district) {
+    formData.value.district = region.district
+  }
 }
 
 /** 按班期加载场地信息；不存在时用默认值供补录 */
@@ -295,6 +327,21 @@ const save = async (sessionId: number) => {
     sessionId
   })
 }
+
+/** 由外层表单直接填充（不发请求）：用于月班等把场地随主表单一起保存的场景 */
+const fill = async (data?: SessionVenue) => {
+  formData.value = { ...DEFAULT_VENUE, ...(data || {}) }
+  lastSchoolName.value = formData.value.campusName
+  formRef.value?.clearValidate()
+  await loadSchools()
+}
+
+/** 导出当前表单数据，交由外层表单一起提交；坐标做归一化，避免空串 */
+const getData = (): SessionVenue => ({
+  ...formData.value,
+  latitude: normalizeCoordinate(formData.value.latitude),
+  longitude: normalizeCoordinate(formData.value.longitude)
+})
 
 /**
  * 套用学校：按学校库的值填充学校信息（坐标缺省兜底成 undefined，避免空串触发校验）
@@ -327,7 +374,7 @@ const reset = async () => {
   await loadSchools()
 }
 
-defineExpose({ load, validate, save, reset })
+defineExpose({ load, validate, save, reset, fill, getData })
 </script>
 
 <style scoped>

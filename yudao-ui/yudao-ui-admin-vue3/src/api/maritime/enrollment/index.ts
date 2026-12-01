@@ -20,6 +20,7 @@ export interface Enrollment {
   totalAmount?: string
   depositAmountSnapshot?: string
   balanceAmount?: string
+  balanceDiscountAmount?: string
   paidAmount?: string
   balanceDueDate?: string | Dayjs
   enrollmentStatus: string
@@ -33,6 +34,27 @@ export interface EnrollmentUpdateReqVO {
   enrollmentStatus: string
   balanceDueDate?: string
   cancelReason?: string
+}
+
+/** 尾款优惠申请 */
+export interface BalanceDiscountApplyReqVO {
+  enrollmentId: number
+  discountAmount: number
+  reason: string
+  /** 截止时间：毫秒时间戳（后端 LocalDateTime 统一按时间戳收发） */
+  expireTime?: number
+}
+
+/** 尾款优惠记录 */
+export interface BalanceDiscountVO {
+  id: number
+  enrollmentId: number
+  discountAmount: number
+  reason: string
+  operatorId: number
+  expireTime?: string
+  status: 'ACTIVE' | 'EXPIRED' | 'SETTLED' | string
+  createTime?: string
 }
 
 // 报名记录 API
@@ -70,5 +92,18 @@ export const EnrollmentApi = {
   // 导出报名记录 Excel
   exportEnrollment: async (params) => {
     return await request.download({ url: `/maritime/enrollment/export-excel`, params })
+  },
+
+  // 尾款优惠：新增
+  createBalanceDiscount: async (data: BalanceDiscountApplyReqVO) => {
+    return await request.post({ url: `/maritime/enrollment/balance-discount/create`, data })
+  },
+
+  // 尾款优惠：记录列表
+  getBalanceDiscountList: async (enrollmentId: number) => {
+    return await request.get({
+      url: `/maritime/enrollment/balance-discount/list`,
+      params: { enrollmentId }
+    })
   }
 }

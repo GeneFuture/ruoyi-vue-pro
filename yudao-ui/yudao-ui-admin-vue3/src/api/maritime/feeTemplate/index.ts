@@ -1,4 +1,5 @@
 import request from '@/config/axios'
+import type { OptionalFeeItem } from '@/api/maritime/certUpdate'
 
 /** 另行缴费项目（到校报到时缴纳） */
 export interface ExtraFeeItem {
@@ -14,6 +15,7 @@ export interface FeeTemplate {
   tuitionAmount?: number // 学费总额（元）
   tuitionIncludesAccommodation?: boolean // 学费是否已包含住宿费
   extraFeeItems?: ExtraFeeItem[] // 另行缴费项目
+  optionalFeeItems?: OptionalFeeItem[] // 合格证更新可选证书
   depositAmount?: number // 定金金额（元）
   isGrouponEnabled?: boolean // 是否开启拼团
   grouponDiscountAmount?: number // 拼团优惠减免金额（元）

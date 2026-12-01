@@ -140,6 +140,9 @@
         <template #default="{ row }">
           <div>应缴 {{ money(row.totalAmount) }}</div>
           <div class="text-12px text-gray-500">已缴 {{ money(row.paidAmount) }}</div>
+          <div v-if="Number(row.balanceDiscountAmount || 0) > 0" class="text-12px text-orange-500">
+            尾款优惠 {{ money(row.balanceDiscountAmount) }}
+          </div>
         </template>
       </el-table-column>
       <el-table-column label="报名状态" width="110" align="center">
@@ -171,9 +174,18 @@
         :formatter="dateFormatter"
         width="170"
       />
-      <el-table-column label="操作" fixed="right" width="180">
+      <el-table-column label="操作" fixed="right" width="240">
         <template #default="{ row }">
           <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+          <el-button
+            v-if="canDiscount(row)"
+            link
+            type="primary"
+            @click="openBalanceDiscount(row)"
+            v-hasPermi="['maritime:enrollment:balance-discount']"
+          >
+            尾款优惠
+          </el-button>
           <el-button
             link
             type="primary"
@@ -234,6 +246,9 @@
       <el-descriptions-item label="尾款">
         {{ money(currentDetail.balanceAmount) }}
       </el-descriptions-item>
+      <el-descriptions-item label="尾款优惠">
+        {{ money(currentDetail.balanceDiscountAmount) }}
+      </el-descriptions-item>
       <el-descriptions-item label="尾款截止日期">
         {{ currentDetail.balanceDueDate || '-' }}
       </el-descriptions-item>
@@ -249,14 +264,107 @@
     </template>
   </Dialog>
 
+  <!-- 尾款优惠弹窗 -->
+  <Dialog v-model="discountVisible" title="尾款优惠" width="760px">
+    <el-descriptions v-if="discountTarget" :column="2" border class="mb-16px">
+      <el-descriptions-item label="报名单号">
+        {{ discountTarget.enrollmentNo || '-' }}
+      </el-descriptions-item>
+      <el-descriptions-item label="学员">
+        {{ discountTarget.realName || '-' }} {{ discountTarget.phone || '' }}
+      </el-descriptions-item>
+      <el-descriptions-item label="当前尾款">
+        <span class="font-600 text-red-500">{{ money(discountTarget.balanceAmount) }}</span>
+      </el-descriptions-item>
+      <el-descriptions-item label="已优惠">
+        {{ money(discountTarget.balanceDiscountAmount) }}
+      </el-descriptions-item>
+    </el-descriptions>
+
+    <el-form ref="discountFormRef" :model="discountForm" :rules="discountRules" label-width="100px">
+      <el-form-item label="优惠金额" prop="discountAmount">
+        <el-input-number
+          v-model="discountForm.discountAmount"
+          :min="0.01"
+          :max="discountMax"
+          :precision="2"
+          class="!w-200px"
+        />
+        <span class="ml-10px text-12px text-gray-500">
+          最多可优惠 {{ money(discountTarget?.balanceAmount) }}
+        </span>
+      </el-form-item>
+      <el-form-item label="优惠原因" prop="reason">
+        <el-input
+          v-model="discountForm.reason"
+          maxlength="255"
+          show-word-limit
+          placeholder="如：鼓励尽快支付尾款"
+        />
+      </el-form-item>
+      <el-form-item label="截止时间" prop="expireTime">
+        <el-date-picker
+          v-model="discountForm.expireTime"
+          type="datetime"
+          value-format="YYYY-MM-DD HH:mm:ss"
+          placeholder="不填表示长期有效"
+          class="!w-full"
+        />
+        <div class="mt-4px text-12px text-gray-500">
+          到期后自动恢复原尾款并通知学员；建议设置 48 小时
+        </div>
+      </el-form-item>
+    </el-form>
+
+    <div class="mt-16px">
+      <div class="mb-8px font-500">优惠记录</div>
+      <el-table :data="discountRecords" size="small" border max-height="240">
+        <el-table-column label="金额" width="100">
+          <template #default="{ row }">{{ money(row.discountAmount) }}</template>
+        </el-table-column>
+        <el-table-column label="原因" prop="reason" min-width="160" show-overflow-tooltip />
+        <el-table-column label="截止时间" width="170">
+          <template #default="{ row }">
+            {{ row.expireTime ? formatDate(row.expireTime) : '长期有效' }}
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag size="small" :type="discountStatusType(row.status)">
+              {{ discountStatusText(row.status) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="操作时间"
+          prop="createTime"
+          :formatter="dateFormatter"
+          width="170"
+        />
+      </el-table>
+    </div>
+
+    <template #footer>
+      <el-button @click="discountVisible = false">取 消</el-button>
+      <el-button :loading="discountSubmitting" type="primary" @click="submitDiscount">
+        确认优惠
+      </el-button>
+    </template>
+  </Dialog>
+
   <!-- 编辑弹窗 -->
   <EnrollmentForm ref="formRef" @success="getList" />
 </template>
 
 <script setup lang="ts">
+import dayjs from 'dayjs'
 import { dateFormatter, formatDate } from '@/utils/formatTime'
 import download from '@/utils/download'
-import { EnrollmentApi, type Enrollment } from '@/api/maritime/enrollment'
+import {
+  EnrollmentApi,
+  type BalanceDiscountVO,
+  type Enrollment
+} from '@/api/maritime/enrollment'
 import { CourseSessionApi, type CourseSession } from '@/api/maritime/session'
 import EnrollmentForm from './EnrollmentForm.vue'
 
@@ -407,6 +515,67 @@ const handleExport = async () => {
   } catch {
   } finally {
     exportLoading.value = false
+  }
+}
+
+// ==================== 尾款优惠 ====================
+
+const discountVisible = ref(false)
+const discountSubmitting = ref(false)
+const discountTarget = ref<Enrollment>()
+const discountRecords = ref<BalanceDiscountVO[]>([])
+const discountFormRef = ref()
+const discountForm = reactive({
+  discountAmount: undefined as number | undefined,
+  reason: '',
+  expireTime: ''
+})
+const discountMax = computed(() => Number(discountTarget.value?.balanceAmount || 0))
+const discountRules = {
+  discountAmount: [{ required: true, message: '请输入优惠金额', trigger: 'change' }],
+  reason: [{ required: true, message: '请输入优惠原因', trigger: 'blur' }]
+}
+
+const canDiscount = (row: Enrollment) =>
+  ['DEPOSITED', 'MANUAL_PROCESSING'].includes(row.enrollmentStatus) &&
+  Number(row.balanceAmount || 0) > 0
+
+const discountStatusText = (status?: string) =>
+  ({ ACTIVE: '生效中', EXPIRED: '已过期', SETTLED: '已结算' })[status || ''] || status || '-'
+const discountStatusType = (status?: string): TagType => {
+  if (status === 'ACTIVE') return 'success'
+  if (status === 'SETTLED') return 'primary'
+  return 'info'
+}
+
+const openBalanceDiscount = async (row: Enrollment) => {
+  // 列表数据可能是旧快照，打开时拉最新详情
+  const detail = await EnrollmentApi.getEnrollment(row.id).catch(() => null)
+  discountTarget.value = detail || row
+  discountForm.discountAmount = undefined
+  discountForm.reason = ''
+  discountForm.expireTime = dayjs().add(48, 'hour').format('YYYY-MM-DD HH:mm:ss')
+  discountRecords.value = await EnrollmentApi.getBalanceDiscountList(row.id).catch(() => [])
+  discountVisible.value = true
+}
+
+const submitDiscount = async () => {
+  await discountFormRef.value.validate()
+  if (!discountTarget.value) return
+  discountSubmitting.value = true
+  try {
+    await EnrollmentApi.createBalanceDiscount({
+      enrollmentId: discountTarget.value.id,
+      discountAmount: discountForm.discountAmount!,
+      reason: discountForm.reason,
+      // 后端 LocalDateTime 按毫秒时间戳反序列化，这里把选择器的字符串转成时间戳
+      expireTime: discountForm.expireTime ? dayjs(discountForm.expireTime).valueOf() : undefined
+    })
+    message.success('尾款优惠已生效')
+    await getList()
+    await openBalanceDiscount(discountTarget.value)
+  } finally {
+    discountSubmitting.value = false
   }
 }
 

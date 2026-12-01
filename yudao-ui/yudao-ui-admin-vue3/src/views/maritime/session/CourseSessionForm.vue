@@ -19,6 +19,7 @@
               :remote-method="searchCourse"
               :loading="courseLoading"
               class="!w-full"
+              @change="onCourseChange"
             >
               <el-option
                 v-for="course in courseList"
@@ -27,6 +28,15 @@
                 :value="course.id ?? 0"
               />
             </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="课程类型">
+            <el-input
+              :model-value="selectedCategoryName"
+              placeholder="选择课程后自动带出"
+              disabled
+            />
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -255,6 +265,24 @@ const ensureCourseInList = async (courseId: number) => {
   }
 }
 
+/** 所选课程的课程类型（只读展示） */
+const selectedCategoryName = ref('')
+
+/** 选择课程后，带出课程类型 */
+const onCourseChange = async (courseId?: number) => {
+  if (!courseId) {
+    selectedCategoryName.value = ''
+    return
+  }
+  const course = courseList.value.find((item) => item.id === courseId)
+  if (course?.categoryName) {
+    selectedCategoryName.value = course.categoryName
+    return
+  }
+  const fetched = await CourseApi.getCourse(courseId)
+  selectedCategoryName.value = fetched?.categoryName || ''
+}
+
 /** 打开弹窗 */
 const open = async (type: string, id?: number, courseId?: number) => {
   dialogVisible.value = true
@@ -286,6 +314,7 @@ const open = async (type: string, id?: number, courseId?: number) => {
       }
       if (formData.value.courseId) {
         await ensureCourseInList(formData.value.courseId)
+        await onCourseChange(formData.value.courseId)
       }
       // 加载该班期的费用配置与学校信息
       await feePanelRef.value?.load(id)
@@ -297,6 +326,7 @@ const open = async (type: string, id?: number, courseId?: number) => {
     // 新增时，预填从课程管理带过来的课程编号
     formData.value.courseId = courseId
     await ensureCourseInList(courseId)
+    await onCourseChange(courseId)
   }
 }
 defineExpose({ open }) // 提供 open 方法，用于打开弹窗
@@ -336,6 +366,7 @@ const submitForm = async () => {
 
 /** 重置表单 */
 const resetForm = () => {
+  selectedCategoryName.value = ''
   formData.value = {
     id: undefined,
     courseId: undefined,

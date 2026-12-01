@@ -26,6 +26,19 @@
           class="!w-200px"
         />
       </el-form-item>
+      <el-form-item label="课程类型" prop="categoryId">
+        <el-tree-select
+          v-model="queryParams.categoryId"
+          :data="categoryTree"
+          :props="defaultProps"
+          check-strictly
+          default-expand-all
+          node-key="id"
+          clearable
+          placeholder="请选择课程类型"
+          class="!w-200px"
+        />
+      </el-form-item>
       <el-form-item label="班期状态" prop="sessionStatus">
         <el-select
           v-model="queryParams.sessionStatus"
@@ -122,10 +135,11 @@
           <div class="cell-sub">{{ row.sessionCode }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="课程" min-width="160px">
-        <template #default="{ row }">
-          {{ courseNameMap[row.courseId] || `课程#${row.courseId}` }}
-        </template>
+      <el-table-column label="学校名称" min-width="180px">
+        <template #default="{ row }">{{ row.schoolName || '—' }}</template>
+      </el-table-column>
+      <el-table-column label="课程类型" min-width="120px">
+        <template #default="{ row }">{{ row.categoryName || '—' }}</template>
       </el-table-column>
       <el-table-column label="班期时间" min-width="170px">
         <template #default="{ row }">
@@ -195,7 +209,8 @@
 import { isEmpty } from '@/utils/is'
 import download from '@/utils/download'
 import { CourseSessionApi, CourseSession } from '@/api/maritime/session'
-import { CourseApi } from '@/api/maritime/course'
+import * as CourseCategoryApi from '@/api/maritime/courseCategory'
+import { defaultProps, handleTree } from '@/utils/tree'
 import CourseSessionForm from './CourseSessionForm.vue'
 
 /** 班期管理 列表 */
@@ -230,6 +245,7 @@ const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
   courseId: undefined as number | undefined, // 从课程管理跳转时预填，不在搜索栏展示
+  categoryId: undefined as number | undefined,
   sessionCode: undefined,
   sessionName: undefined,
   startDate: [],
@@ -247,23 +263,12 @@ const hasAdvancedFilters = computed(
     ((queryParams.startDate?.length ?? 0) > 0 || (queryParams.createTime?.length ?? 0) > 0)
 )
 
-const courseNameMap = ref<Record<number, string>>({}) // 课程ID -> 课程名称 缓存
+const categoryTree = ref<any[]>([]) // 课程分类树
 
-/** 加载当页数据涉及课程名称（增量缓存，避免重复请求） */
-const loadCourseNames = async (rows: CourseSession[]) => {
-  const ids = [...new Set(rows.map((row) => row.courseId).filter((id): id is number => !!id))]
-  const missing = ids.filter((id) => !(id in courseNameMap.value))
-  if (missing.length === 0) {
-    return
-  }
-  const fetched = await Promise.all(missing.map((id) => CourseApi.getCourse(id).catch(() => null)))
-  const next = { ...courseNameMap.value }
-  fetched.forEach((course, index) => {
-    if (course) {
-      next[missing[index]] = course.name
-    }
-  })
-  courseNameMap.value = next
+/** 获得课程分类树 */
+const getCategoryTree = async () => {
+  const data = await CourseCategoryApi.getCourseCategoryList()
+  categoryTree.value = handleTree(data)
 }
 
 /** 查询列表 */
@@ -273,7 +278,6 @@ const getList = async () => {
     const data = await CourseSessionApi.getCourseSessionPage(queryParams)
     list.value = data.list
     total.value = data.total
-    await loadCourseNames(data.list)
   } finally {
     loading.value = false
   }
@@ -351,6 +355,7 @@ onMounted(() => {
     openForm('create')
   }
   getList()
+  getCategoryTree()
 })
 </script>
 

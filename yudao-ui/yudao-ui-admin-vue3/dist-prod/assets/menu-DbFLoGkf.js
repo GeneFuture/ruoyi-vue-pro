@@ -1,0 +1,1 @@
+import{At as s}from"./index-Dwjp5erB.js";var t=()=>s.get({url:"/system/menu/simple-list"}),a=e=>s.get({url:"/system/menu/list",params:e}),m=e=>s.get({url:"/system/menu/get?id="+e}),u=e=>s.post({url:"/system/menu/create",data:e}),r=e=>s.put({url:"/system/menu/update",data:e}),l=e=>s.delete({url:"/system/menu/delete?id="+e});export{t as a,a as i,l as n,r as o,m as r,u as t};

@@ -5,6 +5,10 @@ import type { Dayjs } from 'dayjs'
 export interface CourseSession {
   id: number // 班期ID
   courseId?: number // 课程ID
+  courseName?: string // 课程名称
+  categoryId?: number // 课程分类ID
+  categoryName?: string // 课程分类名称
+  schoolName?: string // 学校名称
   sessionCode?: string // 班期编号（系统自动生成，创建后不可修改）
   sessionName: string // 班级名称（可选，如：A班）
   durationDays?: number // 本期课程天数

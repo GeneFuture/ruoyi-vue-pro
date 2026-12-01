@@ -60,3 +60,49 @@ export const loadBaiduMapSdk = (timeout = 10000): Promise<void> => {
 
   return loadPromise
 }
+
+/** 逆地理编码得到的省市区 */
+export interface ReverseGeocodeRegion {
+  province: string
+  city: string
+  district: string
+}
+
+/**
+ * 按经纬度逆地理编码获取省 / 市 / 区
+ *
+ * 用于学校库等历史数据（省市区字段是后加的，老数据只有地址和坐标）的自动补齐。
+ * SDK 未加载、坐标非法或逆地理失败时返回 null，由调用方决定是否兜底。
+ */
+export const reverseGeocodeRegion = async (
+  longitude?: number | string | null,
+  latitude?: number | string | null
+): Promise<ReverseGeocodeRegion | null> => {
+  if (longitude === undefined || longitude === null || longitude === '') return null
+  if (latitude === undefined || latitude === null || latitude === '') return null
+  const lng = Number(longitude)
+  const lat = Number(latitude)
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null
+
+  try {
+    await loadBaiduMapSdk()
+    const geocoder = new window.BMapGL.Geocoder()
+    const point = new window.BMapGL.Point(lng, lat)
+    return await new Promise<ReverseGeocodeRegion | null>((resolve) => {
+      geocoder.getLocation(point, (result: any) => {
+        const components = result?.addressComponents
+        if (!components) {
+          resolve(null)
+          return
+        }
+        resolve({
+          province: components.province || '',
+          city: components.city || '',
+          district: components.district || ''
+        })
+      })
+    })
+  } catch {
+    return null
+  }
+}

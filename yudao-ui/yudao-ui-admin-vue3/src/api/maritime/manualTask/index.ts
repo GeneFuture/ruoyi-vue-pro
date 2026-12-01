@@ -44,6 +44,22 @@ export interface ManualTaskRefundDetailVO {
   taskReason?: string
   enrollmentId: number
   memberId: number
+  /** 应缴总额（元） */
+  totalAmount?: number
+  /** 实际已支付合计（元），退款上限 */
+  paidAmount?: number
+  /** 已付定金（元） */
+  depositPaidAmount?: number
+  /** 已付尾款（元） */
+  balancePaidAmount?: number
+  /** 全款支付（元） */
+  fullPaidAmount?: number
+  /** 尾款优惠（元） */
+  balanceDiscountAmount?: number
+  /** 当前应付尾款（元） */
+  balanceAmount?: number
+  /** 报名状态 */
+  enrollmentStatus?: string
   orderId?: number
   orderNo?: string
   orderAmount?: number

@@ -92,6 +92,37 @@
         </div>
       </el-form-item>
 
+      <el-divider content-position="left">合格证更新可选证书</el-divider>
+      <el-form-item label="证书项目">
+        <div class="w-full">
+          <div
+            v-for="(item, index) in formData.optionalFeeItems"
+            :key="index"
+            style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px"
+          >
+            <el-input v-model="item.code" placeholder="代号，如 Z01" class="!w-110px" />
+            <el-input v-model="item.name" placeholder="名称，如 基本安全更新" class="!w-200px" />
+            <el-input-number
+              v-model="item.amount"
+              :min="0"
+              :precision="2"
+              controls-position="right"
+              placeholder="金额（元）"
+              class="!w-150px"
+            />
+            <el-button link type="danger" @click="removeOptionalFee(index)">
+              <Icon icon="ep:delete" />
+            </el-button>
+          </div>
+          <el-button link type="primary" @click="addOptionalFee">
+            <Icon icon="ep:plus" class="mr-5px" />添加证书
+          </el-button>
+          <div class="form-hint">
+            用于创建合格证更新月班时带入证书和默认价格；具体日期在月班中配置
+          </div>
+        </div>
+      </el-form-item>
+
       <el-divider content-position="left">拼团方案</el-divider>
       <el-form-item label="开启拼团" prop="isGrouponEnabled">
         <el-switch v-model="formData.isGrouponEnabled" />
@@ -157,6 +188,7 @@
 <script setup lang="ts">
 import { FeeTemplateApi } from '@/api/maritime/feeTemplate'
 import ExtraFeeEditor from '../components/ExtraFeeEditor.vue'
+import type { OptionalFeeItem } from '@/api/maritime/certUpdate'
 
 /** 费用模板 表单 */
 defineOptions({ name: 'FeeTemplateForm' })
@@ -174,6 +206,7 @@ const formData = ref({
   tuitionAmount: undefined,
   tuitionIncludesAccommodation: false,
   extraFeeItems: [],
+  optionalFeeItems: [] as OptionalFeeItem[],
   depositAmount: undefined,
   isGrouponEnabled: false,
   grouponDiscountAmount: 0,
@@ -210,7 +243,11 @@ const open = async (type: string, id?: number) => {
     formLoading.value = true
     try {
       const data = await FeeTemplateApi.getFeeTemplate(id)
-      formData.value = { ...formData.value, ...data }
+      formData.value = {
+        ...formData.value,
+        ...data,
+        optionalFeeItems: data.optionalFeeItems || []
+      }
     } finally {
       formLoading.value = false
     }
@@ -242,6 +279,20 @@ const submitForm = async () => {
   }
 }
 
+const addOptionalFee = () => {
+  formData.value.optionalFeeItems.push({
+    code: '',
+    name: '',
+    amount: 0,
+    enabled: true,
+    dateOptions: []
+  })
+}
+
+const removeOptionalFee = (index: number) => {
+  formData.value.optionalFeeItems.splice(index, 1)
+}
+
 /** 重置表单 */
 const resetForm = () => {
   formData.value = {
@@ -250,6 +301,7 @@ const resetForm = () => {
     tuitionAmount: undefined,
     tuitionIncludesAccommodation: false,
     extraFeeItems: [],
+    optionalFeeItems: [],
     depositAmount: undefined,
     isGrouponEnabled: false,
     grouponDiscountAmount: 0,

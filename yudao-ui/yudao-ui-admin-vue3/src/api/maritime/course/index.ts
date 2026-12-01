@@ -4,7 +4,8 @@ import request from '@/config/axios'
 export interface Course {
   id?: number
   name: string
-  certificateType: string
+  categoryId?: number
+  categoryName?: string
   coverImage?: string
   description?: string
   enrollmentConditionText?: string

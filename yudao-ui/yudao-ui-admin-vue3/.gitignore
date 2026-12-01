@@ -3,6 +3,8 @@ node_modules
 dist
 dist-ssr
 /dist*
+# dist-prod 是云端构建使用的预构建产物，需要随源码一起提交
+!/dist-prod/
 pnpm-debug
 auto-*.d.ts
 .idea

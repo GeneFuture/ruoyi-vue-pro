@@ -1,0 +1,1 @@
+var r=new Set(["http:","https:","blob:"]);function t(n){if(!n)return!1;try{const o=new URL(n,window.location.origin);return r.has(o.protocol)}catch{return!1}}function e(n){n&&t(n)&&window.open(n,"_blank","noopener,noreferrer")}export{e as n,t};

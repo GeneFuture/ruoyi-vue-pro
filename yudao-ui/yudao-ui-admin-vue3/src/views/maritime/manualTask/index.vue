@@ -188,100 +188,12 @@
     </template>
   </Dialog>
 
-  <!-- 退费审核弹窗（退费申请已合并到人工处理） -->
-  <Dialog v-model="refundVisible" :title="refundDialogTitle" width="620px">
-    <el-alert
-      title="退款需先在微信商户平台人工完成，再在此登记审核结果；审核通过后会自动取消报名并归还名额"
-      type="warning"
-      :closable="false"
-      show-icon
-      class="mb-20px"
-    />
-    <el-descriptions v-if="currentRefund" :column="2" border class="mb-20px">
-      <el-descriptions-item label="人工单号">{{ currentRefund.taskNo }}</el-descriptions-item>
-      <el-descriptions-item label="学员">
-        {{ currentTask?.realName || '-' }} {{ currentTask?.phone || '' }}
-      </el-descriptions-item>
-      <el-descriptions-item label="报名单号">{{ currentTask?.enrollmentNo || '-' }}</el-descriptions-item>
-      <el-descriptions-item label="关联订单">
-        {{ currentRefund.orderNo || '-' }}
-      </el-descriptions-item>
-      <el-descriptions-item label="订单金额">
-        {{ currentRefund.orderAmount != null ? `¥ ${currentRefund.orderAmount}` : '-' }}
-      </el-descriptions-item>
-      <el-descriptions-item label="申请退款金额">
-        {{ currentRefund.refundAmount != null ? `¥ ${currentRefund.refundAmount}` : '未填写' }}
-      </el-descriptions-item>
-      <el-descriptions-item label="退费原因" :span="2">
-        {{ currentRefund.applyReason || '-' }}
-      </el-descriptions-item>
-      <el-descriptions-item label="申请状态" :span="2">
-        <el-tag :type="currentRefund.applyStatus === 'PENDING' ? 'warning' : 'info'">
-          {{ applyStatusText(currentRefund.applyStatus) }}
-        </el-tag>
-      </el-descriptions-item>
-    </el-descriptions>
-
-    <el-form ref="refundFormRef" :model="refundForm" label-width="110px">
-      <el-form-item label="审核结果" required>
-        <el-radio-group v-model="refundForm.result" :disabled="!refundEditable">
-          <el-radio value="APPROVE">通过并登记退款</el-radio>
-          <el-radio value="REJECT">拒绝</el-radio>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item v-if="refundForm.result === 'APPROVE'" label="实际退款金额" required>
-        <el-input-number
-          v-model="refundForm.refundAmount"
-          :min="0.01"
-          :precision="2"
-          :disabled="!refundEditable"
-          class="!w-200px"
-        />
-        <span class="ml-10px text-12px text-gray-500">单位：元</span>
-      </el-form-item>
-      <el-form-item v-if="refundForm.result === 'APPROVE'" label="管理员备注">
-        <el-input
-          v-model="refundForm.adminRemark"
-          :rows="3"
-          :disabled="!refundEditable"
-          placeholder="选填，例如：同意退款，原路退回"
-          type="textarea"
-        />
-      </el-form-item>
-      <el-form-item v-if="refundForm.result === 'REJECT'" label="拒绝原因" required>
-        <el-input
-          v-model="refundForm.rejectReason"
-          :rows="3"
-          :disabled="!refundEditable"
-          placeholder="请填写拒绝原因"
-          type="textarea"
-        />
-      </el-form-item>
-    </el-form>
-
-    <template #footer>
-      <el-button :disabled="refundSubmitting" @click="refundVisible = false">取 消</el-button>
-      <el-button
-        :loading="refundSubmitting"
-        :disabled="!refundEditable"
-        type="primary"
-        @click="submitRefund"
-      >
-        确 定
-      </el-button>
-    </template>
-  </Dialog>
+  <RefundReviewDialog ref="refundReviewRef" @success="getList" />
 </template>
 
 <script setup lang="ts">
-import {
-  getManualTaskPage,
-  getManualTaskRefundDetail,
-  resolveManualTask,
-  resolveManualTaskRefund,
-  type ManualTaskRefundDetailVO,
-  type ManualTaskVO
-} from '@/api/maritime/manualTask'
+import { getManualTaskPage, resolveManualTask, type ManualTaskVO } from '@/api/maritime/manualTask'
+import RefundReviewDialog from '../components/RefundReviewDialog.vue'
 import { dateFormatter } from '@/utils/formatTime'
 
 defineOptions({ name: 'MaritimeManualTask' })
@@ -390,74 +302,21 @@ const resolveRules = {
 const resolveFormRef = ref()
 const submitting = ref(false)
 
-// 退费审核弹窗
-const refundVisible = ref(false)
-const currentRefund = ref<ManualTaskRefundDetailVO>()
-const refundForm = reactive({
-  result: 'APPROVE' as 'APPROVE' | 'REJECT',
-  refundAmount: undefined as number | undefined,
-  adminRemark: '',
-  rejectReason: ''
-})
-const refundSubmitting = ref(false)
+const refundReviewRef = ref()
 
-const refundEditable = computed(
-  () =>
-    currentRefund.value?.applyStatus === 'PENDING' &&
-    ['PENDING', 'PROCESSING'].includes(currentRefund.value?.taskStatus || '')
-)
-const refundDialogTitle = computed(() => (refundEditable.value ? '退费审核' : '退费详情'))
+const openRefund = (row: ManualTaskVO) => {
+  refundReviewRef.value?.open(row)
+}
 
-const openResolve = async (row: ManualTaskVO) => {
+const openResolve = (row: ManualTaskVO) => {
   if (isRefundTask(row)) {
-    await openRefund(row)
+    openRefund(row)
     return
   }
   currentTask.value = row
   resolveForm.targetEnrollmentStatus = row.taskType === 'BALANCE_OVERDUE' ? 'PAID_OFF' : ''
   resolveForm.handleResult = ''
   resolveVisible.value = true
-}
-
-const openRefund = async (row: ManualTaskVO) => {
-  try {
-    const detail = await getManualTaskRefundDetail(row.id)
-    currentTask.value = row
-    currentRefund.value = detail
-    refundForm.result = 'APPROVE'
-    refundForm.refundAmount = detail.refundAmount || undefined
-    refundForm.adminRemark = ''
-    refundForm.rejectReason = ''
-    refundVisible.value = true
-  } catch {
-    message.error('退费申请加载失败，请稍后重试')
-  }
-}
-
-const submitRefund = async () => {
-  if (refundForm.result === 'APPROVE' && !refundForm.refundAmount) {
-    message.warning('请输入实际退款金额')
-    return
-  }
-  if (refundForm.result === 'REJECT' && !refundForm.rejectReason.trim()) {
-    message.warning('请输入拒绝原因')
-    return
-  }
-  refundSubmitting.value = true
-  try {
-    await resolveManualTaskRefund({
-      id: currentRefund.value!.taskId,
-      result: refundForm.result,
-      refundAmount: refundForm.result === 'APPROVE' ? refundForm.refundAmount : undefined,
-      adminRemark: refundForm.result === 'APPROVE' ? refundForm.adminRemark : undefined,
-      rejectReason: refundForm.result === 'REJECT' ? refundForm.rejectReason : undefined
-    })
-    message.success('审核成功')
-    refundVisible.value = false
-    await getList()
-  } finally {
-    refundSubmitting.value = false
-  }
 }
 
 const submitResolve = async () => {

@@ -17,12 +17,16 @@
           class="!w-240px"
         />
       </el-form-item>
-      <el-form-item label="证书类型" prop="certificateType">
-        <el-input
-          v-model="queryParams.certificateType"
-          placeholder="请输入证书类型"
+      <el-form-item label="课程分类" prop="categoryId">
+        <el-tree-select
+          v-model="queryParams.categoryId"
+          :data="categoryTree"
+          :props="defaultProps"
+          check-strictly
+          default-expand-all
+          node-key="id"
           clearable
-          @keyup.enter="handleQuery"
+          placeholder="请选择课程分类"
           class="!w-240px"
         />
       </el-form-item>
@@ -68,7 +72,7 @@
     <el-table v-loading="loading" :data="list" :stripe="true" :show-overflow-tooltip="true">
       <el-table-column label="ID" align="center" prop="id" width="80px" />
       <el-table-column label="课程名称" align="center" prop="name" min-width="160px" />
-      <el-table-column label="证书类型" align="center" prop="certificateType" width="140px" />
+      <el-table-column label="课程分类" align="center" prop="categoryName" width="140px" />
       <el-table-column label="状态" align="center" prop="status" width="90px">
         <template #default="scope">
           <el-tag :type="scope.row.status === 1 ? 'success' : 'danger'">
@@ -137,6 +141,8 @@
 <script setup lang="ts">
 import { dateFormatter } from '@/utils/formatTime'
 import { CourseApi, Course } from '@/api/maritime/course'
+import * as CourseCategoryApi from '@/api/maritime/courseCategory'
+import { defaultProps, handleTree } from '@/utils/tree'
 import CourseForm from './CourseForm.vue'
 
 /** 课程管理 列表 */
@@ -153,12 +159,13 @@ const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
   name: undefined,
-  certificateType: undefined,
+  categoryId: undefined,
   status: undefined,
   createTime: []
 })
 const queryFormRef = ref() // 搜索的表单
 const formRef = ref() // 表单 Ref
+const categoryTree = ref<any[]>([]) // 课程分类树
 
 /** 查询列表 */
 const getList = async () => {
@@ -228,8 +235,15 @@ const handleToggleStatus = async (row: Course) => {
   }
 }
 
+/** 获得课程分类树（课程管理只展示启用状态的分类） */
+const getCategoryTree = async () => {
+  const data = await CourseCategoryApi.getSimpleCourseCategoryList()
+  categoryTree.value = handleTree(data)
+}
+
 /** 初始化 **/
 onMounted(() => {
   getList()
+  getCategoryTree()
 })
 </script>
