@@ -1,1 +1,0 @@
-import{t}from"./main-Bqn_1of-.js";var o=t,n=(function(i){return i.Event="event",i.Text="text",i.Voice="voice",i.Image="image",i.Video="video",i.Link="link",i.Location="location",i.Music="music",i.News="news",i})({});export{o as n,n as t};

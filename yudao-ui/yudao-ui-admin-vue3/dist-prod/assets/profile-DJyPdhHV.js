@@ -1,1 +1,0 @@
-import{At as r}from"./index-B9xQjOS9.js";var t=()=>r.get({url:"/system/user/profile/get"}),a=s=>r.put({url:"/system/user/profile/update",data:s}),o=(s,e)=>r.put({url:"/system/user/profile/update-password",data:{oldPassword:s,newPassword:e}});export{o as n,a as r,t};

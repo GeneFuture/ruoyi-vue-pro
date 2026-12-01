@@ -1,0 +1,1 @@
+import{At as a}from"./index-MeH-H7O0.js";var s=r=>a.put({url:"/mp/user/update",data:r}),t=r=>a.get({url:"/mp/user/get?id="+r}),e=r=>a.get({url:"/mp/user/page",params:r}),p=r=>a.post({url:"/mp/user/sync?accountId="+r});export{s as i,e as n,p as r,t};
