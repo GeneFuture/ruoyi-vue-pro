@@ -14,7 +14,9 @@ import java.util.Objects;
 public enum CertUpdatePeriodEnum {
 
     AM("AM", "上午"),
-    PM("PM", "下午");
+    PM("PM", "下午"),
+    /** 全天：Z01 周四+周五为连续两天课程，日期成对选择 */
+    ALL("ALL", "全天");
 
     private final String period;
     private final String name;

@@ -55,7 +55,10 @@ public class AppEnrollmentCreateReqVO {
         @NotNull(message = "上课日期不能为空")
         private LocalDate date;
 
-        @Schema(description = "时段（AM/PM）", requiredMode = Schema.RequiredMode.REQUIRED, example = "AM")
+        @Schema(description = "结束日期（2 天课程使用，如 Z01 周四+周五；单日课程不传）", example = "2026-11-27")
+        private LocalDate endDate;
+
+        @Schema(description = "时段（AM/PM/ALL）", requiredMode = Schema.RequiredMode.REQUIRED, example = "ALL")
         @NotBlank(message = "时段不能为空")
         private String period;
 

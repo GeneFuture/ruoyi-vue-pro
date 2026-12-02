@@ -33,7 +33,10 @@ public class SelectedOptionalFee {
     @Schema(description = "上课日期（YYYY-MM-DD）", example = "2026-11-26")
     private String date;
 
-    @Schema(description = "时段：AM 上午 / PM 下午", example = "AM")
+    @Schema(description = "结束日期（2 天课程使用，YYYY-MM-DD；单日课程为空）", example = "2026-11-27")
+    private String endDate;
+
+    @Schema(description = "时段：AM 上午 / PM 下午 / ALL 全天", example = "ALL")
     private String period;
 
 }

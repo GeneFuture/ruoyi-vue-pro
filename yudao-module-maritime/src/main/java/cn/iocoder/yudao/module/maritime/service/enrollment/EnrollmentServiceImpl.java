@@ -65,9 +65,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -422,30 +424,58 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                     || CertUpdatePeriodEnum.getByPeriod(selected.getPeriod()) == null) {
                 throw exception(CERT_UPDATE_PERIOD_INVALID);
             }
-            OptionalFeeDateOption matched = item.getDateOptions() == null ? null
-                    : item.getDateOptions().stream()
-                            .filter(option -> selected.getDate().toString().equals(option.getDate())
-                                    && Objects.equals(selected.getPeriod(), option.getPeriod()))
-                            .findFirst().orElse(null);
+            OptionalFeeDateOption matched = findDateOption(item, selected.getDate(), selected.getPeriod());
             if (matched == null) {
                 throw exception(CERT_UPDATE_ITEM_INVALID);
             }
-            if (matched.getStatus() != null
-                    && !CertUpdateDateStatusEnum.OPEN.getStatus().equals(matched.getStatus())) {
-                throw exception(CERT_UPDATE_DATE_CLOSED);
-            }
-            if (selected.getDate().isBefore(today)) {
-                throw exception(CERT_UPDATE_DATE_EXPIRED);
+            validateDateOptionOpen(matched, selected.getDate(), today);
+            // 2 天课程（如 Z01 周四+周五）：校验结束日期与开始日期连续、同一周，且对应日期可报名
+            LocalDate endDate = selected.getEndDate();
+            if (endDate != null) {
+                if (!endDate.equals(selected.getDate().plusDays(1))
+                        || !weekStart(selected.getDate()).equals(weekStart(endDate))) {
+                    throw exception(CERT_UPDATE_ITEM_INVALID);
+                }
+                OptionalFeeDateOption matchedEnd = findDateOption(item, endDate, selected.getPeriod());
+                if (matchedEnd == null) {
+                    throw exception(CERT_UPDATE_ITEM_INVALID);
+                }
+                validateDateOptionOpen(matchedEnd, endDate, today);
             }
             result.add(SelectedOptionalFee.builder()
                     .code(item.getCode())
                     .name(item.getName())
                     .amount(item.getAmount())
                     .date(selected.getDate().toString())
+                    .endDate(endDate == null ? null : endDate.toString())
                     .period(selected.getPeriod())
                     .build());
         }
         return result;
+    }
+
+    private OptionalFeeDateOption findDateOption(OptionalFeeItem item, LocalDate date, String period) {
+        if (item.getDateOptions() == null) {
+            return null;
+        }
+        return item.getDateOptions().stream()
+                .filter(option -> date.toString().equals(option.getDate())
+                        && Objects.equals(period, option.getPeriod()))
+                .findFirst().orElse(null);
+    }
+
+    private void validateDateOptionOpen(OptionalFeeDateOption option, LocalDate date, LocalDate today) {
+        if (option.getStatus() != null
+                && !CertUpdateDateStatusEnum.OPEN.getStatus().equals(option.getStatus())) {
+            throw exception(CERT_UPDATE_DATE_CLOSED);
+        }
+        if (date.isBefore(today)) {
+            throw exception(CERT_UPDATE_DATE_EXPIRED);
+        }
+    }
+
+    private LocalDate weekStart(LocalDate date) {
+        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     @Override

@@ -7,7 +7,8 @@
       <view class="hero">
         <text class="hero-title">{{ session.title || '合格证更新' }}</text>
         <text v-if="session.startDate" class="hero-sub">
-          {{ session.startDate }} ~ {{ session.endDate }} · 剩余 {{ session.remainingCount ?? 0 }} 单
+          {{ session.startDate }} ~ {{ session.endDate }} · 剩余
+          {{ session.remainingCount ?? 0 }} 单
         </text>
         <view v-if="state.batches.length > 1" class="batch-row">
           <text class="batch-label">切换批次</text>
@@ -42,11 +43,7 @@
         <!-- 报名条件 -->
         <view v-if="conditionItems.length" class="info-card">
           <view class="info-title">报名条件</view>
-          <view
-            v-for="(condition, index) in conditionItems"
-            :key="index"
-            class="condition-row"
-          >
+          <view v-for="(condition, index) in conditionItems" :key="index" class="condition-row">
             <text class="condition-index">{{ index + 1 }}</text>
             <text class="condition-text">{{ condition }}</text>
           </view>
@@ -70,7 +67,12 @@
             <text class="venue-row-value">在地图中查看</text>
             <text class="venue-row-hint">导航</text>
           </view>
-          <view v-if="venue.contactPhone" class="venue-row" hover-class="tap-hover" @tap="callCampus">
+          <view
+            v-if="venue.contactPhone"
+            class="venue-row"
+            hover-class="tap-hover"
+            @tap="callCampus"
+          >
             <text class="venue-row-label">电话</text>
             <text class="venue-row-value">{{ venue.contactPhone }}</text>
             <text class="venue-row-hint">拨打</text>
@@ -84,8 +86,7 @@
             <text class="fee-code">{{ item.code }}</text>
             <text class="fee-name">{{ item.name }}</text>
             <text v-if="selectedFor(item)" class="fee-selected">
-              {{ selectedFor(item).date.slice(5) }}
-              {{ selectedFor(item).period === 'AM' ? '上午' : '下午' }}
+              {{ selectionText(selectedFor(item)) }}
             </text>
             <text class="fee-amount">¥{{ yuan(item.amount) }}</text>
           </view>
@@ -151,7 +152,9 @@
           >
             <view class="week-tip-text">
               <template v-if="selectedWeeks.length > 1">
-                当前所选日期跨了 {{ selectedWeeks.length }} 周（{{ selectedWeekLabels }}），建议调整到同一周，减少交通/住宿往返。
+                当前所选日期跨了 {{ selectedWeeks.length }} 周（{{
+                  selectedWeekLabels
+                }}），建议调整到同一周，减少交通/住宿往返。
               </template>
               <template v-else-if="allSameWeek">
                 已选在同一周（{{ weekLabel(selectedWeeks[0]) }}），往返更方便。
@@ -195,12 +198,12 @@
               >
                 <text class="date-main">{{ option.date.slice(5) }}</text>
                 <text class="date-sub">
-                  {{ weekday(option.date) }} {{ option.period === 'AM' ? '上午' : '下午' }}
+                  {{ weekday(option.date) }} {{ periodLabel(option.period) }}
                 </text>
               </view>
             </view>
             <text v-if="!selectedFor(item)" class="date-block-hint">
-              点击日期选择，再点一次取消
+              点击日期选择，再点一次取消{{ item.code === 'Z01' ? '；周四/周五自动成对' : '' }}
             </text>
           </view>
         </scroll-view>
@@ -378,11 +381,7 @@
   });
 
   const studentInfoComplete = computed(
-    () => !!(
-      state.studentInfo.realName &&
-      state.studentInfo.idCard &&
-      state.studentInfo.phone
-    ),
+    () => !!(state.studentInfo.realName && state.studentInfo.idCard && state.studentInfo.phone),
   );
 
   const selectedItems = computed(() => {
@@ -399,6 +398,7 @@
         name: item.name,
         amount: item.amount,
         date: selected.date,
+        endDate: selected.endDate,
         period: selected.period,
       });
     }
@@ -458,9 +458,53 @@
     }
   }
 
+  function periodLabel(period) {
+    if (period === 'AM') return '上午';
+    if (period === 'PM') return '下午';
+    return '全天';
+  }
+
+  function formatDate(date) {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  /** 2 天课程：找同一周内相邻的另一天（目前用于 Z01 周四+周五，时段为全天） */
+  function findPairOption(item, option) {
+    if (option.period !== 'ALL') return null;
+    const day = toDate(option.date);
+    const candidates = [];
+    for (const offset of [-1, 1]) {
+      const candidate = new Date(day);
+      candidate.setDate(day.getDate() + offset);
+      candidates.push(formatDate(candidate));
+    }
+    return (item.dateOptions || []).find(
+      (opt) =>
+        opt.period === option.period &&
+        candidates.includes(opt.date) &&
+        weekStart(opt.date) === weekStart(option.date),
+    );
+  }
+
+  /** 把点击的日期转换为选择项；2 天课程自动带上同周相邻的另一天 */
+  function buildSelection(item, option) {
+    const pair = findPairOption(item, option);
+    if (!pair) {
+      return { date: option.date, period: option.period };
+    }
+    const [first, second] = [option.date, pair.date].sort();
+    return { date: first, endDate: second, period: option.period };
+  }
+
   function isSelected(code, option) {
     const selected = state.selected[code];
-    return !!selected && selected.date === option.date && selected.period === option.period;
+    return (
+      !!selected &&
+      selected.period === option.period &&
+      (selected.date === option.date || selected.endDate === option.date)
+    );
   }
 
   function selectDate(item, option) {
@@ -468,7 +512,15 @@
       delete state.selected[item.code];
       return;
     }
-    state.selected[item.code] = { date: option.date, period: option.period };
+    state.selected[item.code] = buildSelection(item, option);
+  }
+
+  function selectionText(selected) {
+    if (!selected) return '';
+    const dateText = selected.endDate
+      ? `${selected.date.slice(5)}~${selected.endDate.slice(5)}`
+      : selected.date.slice(5);
+    return `${dateText} ${periodLabel(selected.period)}`;
   }
 
   // ==================== 同周建议 ====================
@@ -516,9 +568,7 @@
   const commonWeeks = computed(() => {
     const maps = [...weeksByItem.value.values()];
     if (!maps.length) return [];
-    return [...maps[0].keys()]
-      .filter((week) => maps.every((map) => map.has(week)))
-      .sort();
+    return [...maps[0].keys()].filter((week) => maps.every((map) => map.has(week))).sort();
   });
 
   /** 当前已选日期涉及的周（去重、升序） */
@@ -545,8 +595,7 @@
       const week = weekStart(selected.date);
       counts.set(week, (counts.get(week) || 0) + 1);
     }
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
   });
 
   /** 三个证书都已选，且都在同一周 */
@@ -571,7 +620,7 @@
         missing.push(item.code);
         continue;
       }
-      next[item.code] = { date: options[0].date, period: options[0].period };
+      next[item.code] = buildSelection(item, options[0]);
     }
     state.selected = next;
     if (missing.length) {
@@ -713,6 +762,7 @@
         selectedFees: selectedItems.value.map((item) => ({
           code: item.code,
           date: item.date,
+          endDate: item.endDate,
           period: item.period,
         })),
       });

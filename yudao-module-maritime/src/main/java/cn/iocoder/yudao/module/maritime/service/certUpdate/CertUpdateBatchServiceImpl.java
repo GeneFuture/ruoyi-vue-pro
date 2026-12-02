@@ -368,20 +368,11 @@ public class CertUpdateBatchServiceImpl implements CertUpdateBatchService {
                 if (feeDate == null || StrUtil.isBlank(fee.getCode())) {
                     continue;
                 }
-                String key = fee.getCode() + "|" + fee.getDate() + "|" + fee.getPeriod();
-                CertUpdateDateStatsRespVO stats = statsMap.computeIfAbsent(key, k -> {
-                    CertUpdateDateStatsRespVO vo = new CertUpdateDateStatsRespVO();
-                    vo.setCode(fee.getCode());
-                    vo.setName(fee.getName());
-                    vo.setDate(feeDate);
-                    vo.setPeriod(fee.getPeriod());
-                    vo.setSelectedCount(0);
-                    vo.setPaidCount(0);
-                    return vo;
-                });
-                stats.setSelectedCount(stats.getSelectedCount() + 1);
-                if (paid) {
-                    stats.setPaidCount(stats.getPaidCount() + 1);
+                addDateStat(statsMap, fee, feeDate, paid);
+                // 2 天课程（如 Z01 周四+周五）：第二天也要计入人数
+                LocalDate endDate = parseDate(fee.getEndDate());
+                if (endDate != null) {
+                    addDateStat(statsMap, fee, endDate, paid);
                 }
             }
         }
@@ -390,6 +381,25 @@ public class CertUpdateBatchServiceImpl implements CertUpdateBatchService {
                 .thenComparing(CertUpdateDateStatsRespVO::getPeriod)
                 .thenComparing(CertUpdateDateStatsRespVO::getCode));
         return result;
+    }
+
+    private void addDateStat(Map<String, CertUpdateDateStatsRespVO> statsMap,
+            SelectedOptionalFee fee, LocalDate date, boolean paid) {
+        String key = fee.getCode() + "|" + date + "|" + fee.getPeriod();
+        CertUpdateDateStatsRespVO stats = statsMap.computeIfAbsent(key, k -> {
+            CertUpdateDateStatsRespVO vo = new CertUpdateDateStatsRespVO();
+            vo.setCode(fee.getCode());
+            vo.setName(fee.getName());
+            vo.setDate(date);
+            vo.setPeriod(fee.getPeriod());
+            vo.setSelectedCount(0);
+            vo.setPaidCount(0);
+            return vo;
+        });
+        stats.setSelectedCount(stats.getSelectedCount() + 1);
+        if (paid) {
+            stats.setPaidCount(stats.getPaidCount() + 1);
+        }
     }
 
     // ==================== 小程序端 ====================
@@ -585,6 +595,10 @@ public class CertUpdateBatchServiceImpl implements CertUpdateBatchService {
                 if (StrUtil.isNotBlank(fee.getDate()) && StrUtil.isNotBlank(fee.getCode())
                         && StrUtil.isNotBlank(fee.getPeriod())) {
                     keys.add(fee.getCode() + "|" + fee.getDate() + "|" + fee.getPeriod());
+                    // 2 天课程的第二天也视为已使用，避免后台删除日期
+                    if (StrUtil.isNotBlank(fee.getEndDate())) {
+                        keys.add(fee.getCode() + "|" + fee.getEndDate() + "|" + fee.getPeriod());
+                    }
                 }
             }
         }

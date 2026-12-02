@@ -44,7 +44,7 @@ public class CertUpdateGeneratePreviewReqVO {
         @NotNull(message = "星期不能为空")
         private Integer weekday;
 
-        @Schema(description = "时段（AM/PM）", requiredMode = Schema.RequiredMode.REQUIRED, example = "AM")
+        @Schema(description = "时段（AM/PM/ALL）", requiredMode = Schema.RequiredMode.REQUIRED, example = "ALL")
         @NotBlank(message = "时段不能为空")
         private String period;
 

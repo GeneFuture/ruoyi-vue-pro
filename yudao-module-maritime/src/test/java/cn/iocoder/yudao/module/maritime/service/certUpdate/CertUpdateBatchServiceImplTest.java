@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -109,6 +110,36 @@ public class CertUpdateBatchServiceImplTest extends BaseDbUnitTest {
         assertEquals(10, z01.getDateOptions().size());
         assertEquals(5, z02.getDateOptions().size());
         assertEquals(5, z04.getDateOptions().size());
+    }
+
+    @Test
+    public void testGeneratePreview_z01AllDayPair() {
+        CertUpdateGeneratePreviewReqVO reqVO = new CertUpdateGeneratePreviewReqVO();
+        reqVO.setStartDate(LocalDate.of(2026, 11, 25));
+        reqVO.setEndDate(LocalDate.of(2026, 12, 25));
+        reqVO.setItems(buildItems());
+        reqVO.setRules(List.of(
+                rule("Z02", 3, "AM"),
+                rule("Z04", 3, "PM"),
+                rule("Z01", 4, "ALL"),
+                rule("Z01", 5, "ALL")));
+        reqVO.setClosedDates(Collections.emptyList());
+
+        CertUpdateGeneratePreviewRespVO respVO = certUpdateBatchService.generatePreview(reqVO);
+
+        assertEquals(20, respVO.getTotalCount());
+        OptionalFeeItem z01 = respVO.getItems().stream()
+                .filter(item -> "Z01".equals(item.getCode())).findFirst().orElseThrow();
+        assertEquals(10, z01.getDateOptions().size());
+        assertTrue(z01.getDateOptions().stream().allMatch(option -> "ALL".equals(option.getPeriod())));
+        // 每周四、周五成对出现，且连续
+        for (int i = 0; i < z01.getDateOptions().size(); i += 2) {
+            LocalDate thursday = LocalDate.parse(z01.getDateOptions().get(i).getDate());
+            LocalDate friday = LocalDate.parse(z01.getDateOptions().get(i + 1).getDate());
+            assertEquals(DayOfWeek.THURSDAY, thursday.getDayOfWeek());
+            assertEquals(DayOfWeek.FRIDAY, friday.getDayOfWeek());
+            assertEquals(thursday.plusDays(1), friday);
+        }
     }
 
     @Test

@@ -130,14 +130,19 @@
     return 'tag-warning';
   }
 
+  function periodLabel(period) {
+    if (period === 'AM') return '上午';
+    if (period === 'PM') return '下午';
+    return '全天';
+  }
+
   function selectedText(item) {
     return (item.selectedOptionalFees || [])
-      .map(
-        (fee) =>
-          `${fee.code} ${fee.date ? fee.date.slice(5) : ''} ${
-            fee.period === 'AM' ? '上午' : '下午'
-          }`,
-      )
+      .map((fee) => {
+        const start = fee.date ? fee.date.slice(5) : '';
+        const dateText = fee.endDate ? `${start}~${fee.endDate.slice(5)}` : start;
+        return `${fee.code} ${dateText} ${periodLabel(fee.period)}`;
+      })
       .join('、');
   }
 

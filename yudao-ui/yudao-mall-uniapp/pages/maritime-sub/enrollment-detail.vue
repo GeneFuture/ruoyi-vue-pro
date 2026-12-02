@@ -39,8 +39,8 @@
           class="info-row ss-flex ss-row-between ss-m-t-12"
         >
           <text>
-            {{ fee.code }} {{ fee.name }} · {{ fee.date }}
-            {{ fee.period === 'AM' ? '上午' : '下午' }}
+            {{ fee.code }} {{ fee.name }} · {{ selectedDateText(fee) }}
+            {{ periodLabel(fee.period) }}
           </text>
           <text>¥{{ toYuan(fee.amount) }}</text>
         </view>
@@ -85,10 +85,7 @@
             <text>尾款优惠</text>
             <text class="discount-text">-¥{{ toYuan(state.detail.balanceDiscountAmount) }}</text>
           </view>
-          <view
-            class="discount-tip ss-m-t-8"
-            v-if="state.detail.balanceDiscountReason"
-          >
+          <view class="discount-tip ss-m-t-8" v-if="state.detail.balanceDiscountReason">
             <text class="discount-tip-text">
               优惠原因：{{ state.detail.balanceDiscountReason }}
               <text v-if="state.detail.balanceDiscountExpireTime">
@@ -117,11 +114,7 @@
       <!-- 订单列表 -->
       <view class="section ss-m-t-20 bg-white ss-p-30" v-if="state.detail.orders?.length">
         <view class="section-title ss-m-b-16">支付订单</view>
-        <view
-          v-for="order in state.detail.orders"
-          :key="order.id"
-          class="order-row"
-        >
+        <view v-for="order in state.detail.orders" :key="order.id" class="order-row">
           <view class="order-head ss-flex ss-row-between ss-col-center">
             <view class="order-type">{{ orderTypeText(order.orderType) }}</view>
             <view class="order-head-right ss-flex ss-col-center">
@@ -163,7 +156,8 @@
           class="info-row ss-flex ss-row-between ss-m-t-16"
           v-if="state.refundStatus.refundAmount"
         >
-          <text>退费金额</text><text class="refund-amount">¥{{ toYuan(state.refundStatus.refundAmount) }}</text>
+          <text>退费金额</text
+          ><text class="refund-amount">¥{{ toYuan(state.refundStatus.refundAmount) }}</text>
         </view>
         <view
           class="info-row ss-flex ss-row-between ss-m-t-12"
@@ -367,7 +361,12 @@
     const status = refund.applyStatus;
     if (status === 'REJECTED') {
       return [
-        { key: 'submit', label: '已提交退费申请', desc: refundTimeText(refund.createTime), state: 'done' },
+        {
+          key: 'submit',
+          label: '已提交退费申请',
+          desc: refundTimeText(refund.createTime),
+          state: 'done',
+        },
         {
           key: 'reject',
           label: '审核未通过',
@@ -377,7 +376,12 @@
       ];
     }
     return [
-      { key: 'submit', label: '已提交退费申请', desc: refundTimeText(refund.createTime), state: 'done' },
+      {
+        key: 'submit',
+        label: '已提交退费申请',
+        desc: refundTimeText(refund.createTime),
+        state: 'done',
+      },
       {
         key: 'audit',
         label: status === 'PENDING' ? '机构审核中' : '审核已通过',
@@ -469,6 +473,16 @@
 
   function toYuan(amount) {
     return amount ? Number(amount).toFixed(2) : '0.00';
+  }
+
+  function periodLabel(period) {
+    if (period === 'AM') return '上午';
+    if (period === 'PM') return '下午';
+    return '全天';
+  }
+
+  function selectedDateText(fee) {
+    return fee.endDate ? `${fee.date} ~ ${fee.endDate}` : fee.date;
   }
 
   function orderTypeText(type) {
