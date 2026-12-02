@@ -38,8 +38,10 @@ import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 
 import static cn.iocoder.yudao.framework.test.core.util.AssertUtils.assertServiceException;
@@ -177,6 +179,30 @@ public class EnrollmentServiceImplTest extends BaseDbUnitTest {
         return feeConfig;
     }
 
+    /** Z01 两天课程：周四+周五，全天，日期成对选择 */
+    private SessionFeeConfigDO insertCertUpdatePairFeeConfig(Long sessionId, LocalDate start, LocalDate end) {
+        SessionFeeConfigDO feeConfig = SessionFeeConfigDO.builder()
+                .sessionId(sessionId)
+                .tuitionAmount(BigDecimal.ZERO)
+                .depositAmount(BigDecimal.ZERO)
+                .isGrouponEnabled(false)
+                .grouponDiscountAmount(BigDecimal.ZERO)
+                .grouponRequiredCount(3)
+                .grouponExpireHours(24)
+                .grouponFailDiscountAmount(BigDecimal.ZERO)
+                .isDepositRefundable(false)
+                .balanceDueDaysBeforeStart(0)
+                .optionalFeeItems(List.of(OptionalFeeItem.builder().code("Z01").name("基本安全更新")
+                        .amount(new BigDecimal("400.00")).enabled(true)
+                        .dateOptions(List.of(
+                                new OptionalFeeDateOption(start.toString(), "ALL", "OPEN"),
+                                new OptionalFeeDateOption(end.toString(), "ALL", "OPEN")))
+                        .build()))
+                .build();
+        sessionFeeConfigMapper.insert(feeConfig);
+        return feeConfig;
+    }
+
     private AppEnrollmentCreateReqVO.SelectedFee selectedFee(String code, LocalDate date, String period) {
         AppEnrollmentCreateReqVO.SelectedFee fee = new AppEnrollmentCreateReqVO.SelectedFee();
         fee.setCode(code);
@@ -243,6 +269,42 @@ public class EnrollmentServiceImplTest extends BaseDbUnitTest {
         CourseSessionDO updatedSession = courseSessionMapper.selectById(session.getId());
         assertEquals(1, updatedSession.getEnrolledCount());
         assertEquals(1, events.stream(EnrollmentCreatedEvent.class).count());
+    }
+
+    @Test
+    public void testCreateEnrollmentForApp_certUpdate_twoDayPair() {
+        CourseSessionDO session = insertCertUpdateSession(30, 0);
+        LocalDate thursday = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.THURSDAY));
+        LocalDate friday = thursday.plusDays(1);
+        insertCertUpdatePairFeeConfig(session.getId(), thursday, friday);
+        AppEnrollmentCreateReqVO reqVO = buildCreateReqVO(session.getId());
+        AppEnrollmentCreateReqVO.SelectedFee fee = selectedFee("Z01", thursday, "ALL");
+        fee.setEndDate(friday);
+        reqVO.setSelectedFees(List.of(fee));
+
+        AppEnrollmentCreateRespVO respVO = enrollmentService.createEnrollmentForApp(reqVO, randomLongId());
+
+        EnrollmentDO enrollment = enrollmentMapper.selectById(respVO.getEnrollmentId());
+        assertEquals(1, enrollment.getSelectedOptionalFees().size());
+        assertEquals(thursday.toString(), enrollment.getSelectedOptionalFees().get(0).getDate());
+        assertEquals(friday.toString(), enrollment.getSelectedOptionalFees().get(0).getEndDate());
+        assertEquals("ALL", enrollment.getSelectedOptionalFees().get(0).getPeriod());
+        assertEquals(0, new BigDecimal("400").compareTo(enrollment.getTotalAmount()));
+    }
+
+    @Test
+    public void testCreateEnrollmentForApp_certUpdate_twoDayPairNotConsecutive() {
+        CourseSessionDO session = insertCertUpdateSession(30, 0);
+        LocalDate thursday = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.THURSDAY));
+        LocalDate friday = thursday.plusDays(1);
+        insertCertUpdatePairFeeConfig(session.getId(), thursday, friday);
+        AppEnrollmentCreateReqVO reqVO = buildCreateReqVO(session.getId());
+        AppEnrollmentCreateReqVO.SelectedFee fee = selectedFee("Z01", thursday, "ALL");
+        fee.setEndDate(thursday.plusDays(2));
+        reqVO.setSelectedFees(List.of(fee));
+
+        assertServiceException(() -> enrollmentService.createEnrollmentForApp(reqVO, randomLongId()),
+                CERT_UPDATE_ITEM_INVALID);
     }
 
     @Test

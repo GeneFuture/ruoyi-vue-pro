@@ -18,7 +18,7 @@ public class CertUpdateDateStatsRespVO {
     @Schema(description = "上课日期")
     private LocalDate date;
 
-    @Schema(description = "时段（AM/PM）")
+    @Schema(description = "时段（AM/PM/ALL）")
     private String period;
 
     @Schema(description = "已选人数（含待支付）")
