@@ -17,7 +17,7 @@
           type="success"
           size="small"
         >
-          {{ option.date.slice(5) }} {{ option.period === 'AM' ? '上午' : '下午' }}
+          {{ option.date.slice(5) }} {{ periodLabel(option.period) }}
         </el-tag>
         <span v-if="openOptions(item).length === 0" class="empty-tip">暂无可报名日期</span>
       </div>
@@ -41,6 +41,12 @@
   const validItems = computed(() =>
     (props.items || []).filter((item) => item.code && item.enabled !== false)
   )
+
+  const periodLabel = (period: string) => {
+    if (period === 'AM') return '上午'
+    if (period === 'PM') return '下午'
+    return '全天'
+  }
 
   const openOptions = (item: OptionalFeeItem) => {
     const today = dayjs().format('YYYY-MM-DD')

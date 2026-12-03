@@ -168,7 +168,9 @@
       </el-table-column>
       <el-table-column label="日期" prop="date" width="120px" />
       <el-table-column label="时段" width="80px">
-        <template #default="{ row }">{{ row.period === 'AM' ? '上午' : '下午' }}</template>
+        <template #default="{ row }">
+          {{ row.period === 'AM' ? '上午' : row.period === 'PM' ? '下午' : '全天' }}
+        </template>
       </el-table-column>
       <el-table-column label="已选（含待支付）" prop="selectedCount" width="140px" align="center" />
       <el-table-column label="已支付" prop="paidCount" width="100px" align="center" />

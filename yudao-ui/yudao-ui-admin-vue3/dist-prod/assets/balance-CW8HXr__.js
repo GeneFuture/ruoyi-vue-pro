@@ -1,0 +1,1 @@
+import{At as t}from"./index-CgN-LVQu.js";var e=async a=>await t.get({url:"/pay/wallet/get",params:a}),l=async a=>await t.get({url:"/pay/wallet/page",params:a}),p=async a=>await t.put({url:"/pay/wallet/update-balance",data:a});export{l as n,p as r,e as t};

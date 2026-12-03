@@ -1,0 +1,1 @@
+import{Na as a,Ni as s,ta as m,zi as e}from"./form-create-VUZ-5qgi.js";import{Lt as n}from"./index-CgN-LVQu.js";import{t as p}from"./Error-Bvu-HipL.js";var i=e({name:"Error403",__name:"403",setup(u){const{push:t}=n();return(f,r)=>{const o=p;return m(),s(o,{type:"403",onErrorClick:r[0]||(r[0]=c=>a(t)("/"))})}}});export{i as default};

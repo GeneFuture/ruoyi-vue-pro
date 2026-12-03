@@ -1,1 +1,0 @@
-import{At as a}from"./index-MeH-H7O0.js";var t=e=>a.get({url:"/mp/free-publish/page",params:e}),p=(e,r)=>a.delete({url:"/mp/free-publish/delete?accountId="+e+"&articleId="+r}),s=(e,r)=>a.post({url:"/mp/free-publish/submit?accountId="+e+"&mediaId="+r});export{t as n,s as r,p as t};

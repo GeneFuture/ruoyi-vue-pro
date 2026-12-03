@@ -1,0 +1,1 @@
+import{At as t}from"./index-CgN-LVQu.js";var p=(a,r)=>{const e={appId:a,code:r};return t.get({url:"/pay/channel/get",params:e})},n=a=>t.post({url:"/pay/channel/create",data:a}),c=a=>t.put({url:"/pay/channel/update",data:a});export{p as n,c as r,n as t};

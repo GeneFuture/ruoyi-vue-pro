@@ -27,7 +27,7 @@
             >
               <span class="date-chip-text" @click="toggleStatus(option)">
                 {{ option.date.slice(5) }}
-                {{ option.period === 'AM' ? '上午' : '下午' }}
+                {{ periodLabel(option.period) }}
                 <span v-if="statsFor(item, option)" class="date-stat">
                   {{ statsFor(item, option)?.selectedCount }}人
                 </span>
@@ -75,6 +75,7 @@
         <el-radio-group v-model="addForm.period">
           <el-radio value="AM">上午</el-radio>
           <el-radio value="PM">下午</el-radio>
+          <el-radio value="ALL">全天</el-radio>
         </el-radio-group>
       </el-form-item>
     </el-form>
@@ -132,9 +133,10 @@
                 :value="day.value"
               />
             </el-select>
-            <el-select v-model="rule.period" placeholder="时段" class="!w-100px">
+            <el-select v-model="rule.period" placeholder="时段" class="!w-110px">
               <el-option label="上午" value="AM" />
               <el-option label="下午" value="PM" />
+              <el-option label="全天" value="ALL" />
             </el-select>
             <el-checkbox v-model="rule.enabled">启用</el-checkbox>
             <el-button link type="danger" @click="removeRule(index)">
@@ -248,7 +250,7 @@
   const openAddDate = (item: OptionalFeeItem) => {
     addForm.code = item.code
     addForm.date = props.startDate || ''
-    addForm.period = 'AM'
+    addForm.period = defaultPeriod(item.code)
     addVisible.value = true
   }
 
@@ -284,6 +286,15 @@
 
   // ==================== 按规则生成 ====================
 
+  const periodLabel = (period: string) => {
+    if (period === 'AM') return '上午'
+    if (period === 'PM') return '下午'
+    return '全天'
+  }
+
+  /** Z01 周四+周五为全天课程，默认时段用全天；其余证书默认上午 */
+  const defaultPeriod = (code?: string) => (code === 'Z01' ? 'ALL' : 'AM')
+
   const weekdays = [
     { value: 1, label: '周一' },
     { value: 2, label: '周二' },
@@ -312,8 +323,8 @@
     const rules: CertUpdateGenerateRule[] = []
     for (const item of validItems.value) {
       if (item.code === 'Z01') {
-        rules.push({ code: 'Z01', weekday: 4, period: 'AM', enabled: true })
-        rules.push({ code: 'Z01', weekday: 5, period: 'AM', enabled: true })
+        rules.push({ code: 'Z01', weekday: 4, period: 'ALL', enabled: true })
+        rules.push({ code: 'Z01', weekday: 5, period: 'ALL', enabled: true })
       } else if (item.code === 'Z02') {
         rules.push({ code: 'Z02', weekday: 3, period: 'AM', enabled: true })
       } else if (item.code === 'Z04') {
@@ -334,7 +345,8 @@
   }
 
   const addRule = () => {
-    generateForm.rules.push({ code: validItems.value[0]?.code || '', weekday: 3, period: 'AM', enabled: true })
+    const code = validItems.value[0]?.code || ''
+    generateForm.rules.push({ code, weekday: 3, period: defaultPeriod(code), enabled: true })
   }
 
   const removeRule = (index: number) => {

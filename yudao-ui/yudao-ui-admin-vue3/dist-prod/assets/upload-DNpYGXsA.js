@@ -1,1 +1,0 @@
-import{Vt as o}from"./index-MeH-H7O0.js";import{n as r,t as i}from"./useUpload-CyLEltVP.js";var t={Authorization:"Bearer "+o()},e="/admin-api/mp/material/upload-permanent",m=a=>r(i.Image,2)(a),s=a=>r(i.Voice,2)(a),p=a=>r(i.Video,10)(a);export{s as a,p as i,e as n,m as r,t};
