@@ -355,7 +355,8 @@ public class CourseSessionServiceImpl implements CourseSessionService {
                     new LambdaQueryWrapperX<CourseSessionDO>()
                             .eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.CERT_UPDATE.getType())
                             .eq(CourseSessionDO::getSessionStatus, "OPEN")
-                            .ge(CourseSessionDO::getStartDate, LocalDate.now()));
+                            // 月班按整月招生：开始日期已过但尚未结束的月班仍可报名
+                            .ge(CourseSessionDO::getEndDate, LocalDate.now()));
             if (CollUtil.isNotEmpty(certSessions)) {
                 Map<Long, SessionFeeConfigDO> certFeeMap = sessionFeeConfigMapper.selectBySessionIds(
                                 certSessions.stream().map(CourseSessionDO::getId).collect(Collectors.toSet()))
@@ -384,15 +385,37 @@ public class CourseSessionServiceImpl implements CourseSessionService {
             }
         }
 
-        // 3. 分页查询招生中、未开班的班期（普通班期 + 合格证更新月班）
+        // 3. 分页查询招生中的班期：
+        //    普通班期要求尚未开班（startDate >= today）；
+        //    合格证更新月班按整月招生，只要求尚未结束（endDate >= today），
+        //    否则 11/25~12/25 这类已开始几天的月班会被开班计划列表过滤掉。
+        LocalDate today = LocalDate.now();
+        YearMonth month = StrUtil.isBlank(reqVO.getMonth()) ? null : YearMonth.parse(reqVO.getMonth());
+        LocalDate monthStart = month == null ? null : month.atDay(1);
+        LocalDate monthEnd = month == null ? null : month.atEndOfMonth();
         LambdaQueryWrapperX<CourseSessionDO> wrapper = new LambdaQueryWrapperX<>();
         wrapper.eq(CourseSessionDO::getSessionStatus, "OPEN");
-        wrapper.ge(CourseSessionDO::getStartDate, LocalDate.now());
         wrapper.inIfPresent(CourseSessionDO::getId, citySessionIds);
-        if (StrUtil.isNotBlank(reqVO.getMonth())) {
-            YearMonth yearMonth = YearMonth.parse(reqVO.getMonth());
-            wrapper.between(CourseSessionDO::getStartDate, yearMonth.atDay(1), yearMonth.atEndOfMonth());
-        }
+        wrapper.and(type -> {
+            // 普通班期：未开班；月份筛 startDate 所在月
+            type.and(normal -> {
+                normal.and(t -> t.eq(CourseSessionDO::getSessionType,
+                                CourseSessionTypeEnum.NORMAL.getType())
+                        .or().isNull(CourseSessionDO::getSessionType))
+                        .ge(CourseSessionDO::getStartDate, today);
+                if (monthStart != null) {
+                    normal.between(CourseSessionDO::getStartDate, monthStart, monthEnd);
+                }
+            }).or(cert -> {
+                // 合格证更新月班：月班未结束；月份按 [startDate, endDate] 与所选月份重叠
+                cert.eq(CourseSessionDO::getSessionType, CourseSessionTypeEnum.CERT_UPDATE.getType())
+                        .ge(CourseSessionDO::getEndDate, today);
+                if (monthStart != null) {
+                    cert.le(CourseSessionDO::getStartDate, monthEnd)
+                            .ge(CourseSessionDO::getEndDate, monthStart);
+                }
+            });
+        });
         if (filteredCourseIds != null) {
             Set<Long> courseIdFilter = filteredCourseIds;
             wrapper.and(w -> {

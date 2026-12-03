@@ -26,6 +26,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Locale;
 
@@ -227,6 +228,35 @@ public class CourseSessionServiceImplTest extends BaseDbUnitTest {
         PageResult<AppSessionRespVO> filtered = courseSessionService.getCourseSessionPageForApp(filterReqVO);
         assertEquals(2, filtered.getTotal());
         assertTrue(filtered.getList().stream().anyMatch(vo -> "CERT_UPDATE".equals(vo.getSessionType())));
+    }
+
+    @Test
+    public void testGetCourseSessionPageForApp_includeStartedCertUpdate() {
+        Long courseId = createCourse();
+
+        // 已开始但未结束的月班：开始时仍可报名后续日期，应出现在开班计划
+        CourseSessionDO cert = CourseSessionDO.builder()
+                .courseId(0L).sessionType("CERT_UPDATE").sessionCode("CU-209901-002")
+                .sessionName("本月合格证更新").durationDays(31)
+                .startDate(LocalDate.now().minusDays(5)).endDate(LocalDate.now().plusDays(10))
+                .maxStudents(30).enrolledCount(0).sessionStatus("OPEN").build();
+        courseSessionMapper.insert(cert);
+        SessionFeeConfigDO certFeeConfig = buildFeeConfig(cert.getId(), BigDecimal.ZERO, BigDecimal.ZERO);
+        certFeeConfig.setOptionalFeeItems(List.of(
+                OptionalFeeItem.builder().code("Z01").name("基本安全更新")
+                        .amount(new BigDecimal("400.00")).courseId(courseId).enabled(true).build()));
+        sessionFeeConfigMapper.insert(certFeeConfig);
+
+        // 不带筛选
+        PageResult<AppSessionRespVO> page = courseSessionService.getCourseSessionPageForApp(
+                new AppSessionPageReqVO());
+        assertTrue(page.getList().stream().anyMatch(vo -> cert.getId().equals(vo.getId())));
+
+        // 按当前月份筛选：月班区间与所选月份重叠，也要返回
+        AppSessionPageReqVO monthReqVO = new AppSessionPageReqVO();
+        monthReqVO.setMonth(YearMonth.now().toString());
+        PageResult<AppSessionRespVO> monthPage = courseSessionService.getCourseSessionPageForApp(monthReqVO);
+        assertTrue(monthPage.getList().stream().anyMatch(vo -> cert.getId().equals(vo.getId())));
     }
 
     private SessionFeeConfigDO buildFeeConfig(Long sessionId, BigDecimal tuitionAmount, BigDecimal depositAmount) {
