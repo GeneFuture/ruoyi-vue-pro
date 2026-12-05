@@ -86,8 +86,8 @@
         class="agreement-box ss-flex ss-flex-col ss-col-center"
         :class="{ shake: currentProtocol }"
       >
-        <view class="agreement-title ss-m-b-20">请选择是否同意以下协议(请联网查看)：</view>
-        
+        <view class="agreement-title ss-m-b-20">请阅读并选择是否同意以下协议：</view>
+
         <view class="agreement-options-container">
           <!-- 同意选项 -->
           <view class="agreement-option ss-m-b-20">
@@ -102,11 +102,11 @@
                 我已阅读并同意遵守
                 <view class="tcp-text" @tap.stop="onProtocol('用户协议')"> 《用户协议》 </view>
                 <view class="agreement-text">与</view>
-                <view class="tcp-text" @tap.stop="onProtocol('隐私协议')"> 《隐私协议》 </view>
+                <view class="tcp-text" @tap.stop="onProtocol('隐私政策')"> 《隐私政策》 </view>
               </view>
             </view>
           </view>
-          
+
           <!-- 拒绝选项 -->
           <view class="agreement-option">
             <view class="radio ss-flex ss-col-center" @tap="onRefuse">
@@ -120,7 +120,7 @@
                 我拒绝遵守
                 <view class="tcp-text" @tap.stop="onProtocol('用户协议')"> 《用户协议》 </view>
                 <view class="agreement-text">与</view>
-                <view class="tcp-text" @tap.stop="onProtocol('隐私协议')"> 《隐私协议》 </view>
+                <view class="tcp-text" @tap.stop="onProtocol('隐私政策')"> 《隐私政策》 </view>
               </view>
             </view>
           </view>
@@ -154,18 +154,19 @@
   function onAgree() {
     state.protocol = true;
   }
-  
+
   // 拒绝协议
   function onRefuse() {
     state.protocol = false;
   }
 
-  // 查看协议
+  // 查看协议：使用小程序内置静态页，避免依赖后端文章接口导致空白
   function onProtocol(title) {
     closeAuthModal();
-    sheep.$router.go('/pages/public/richtext', {
-      title,
-    });
+    const path = String(title || '').includes('隐私')
+      ? '/pages/public/privacy-policy'
+      : '/pages/public/user-agreement';
+    sheep.$router.go(path);
   }
 
   // 点击登录 / 注册事件
@@ -183,7 +184,7 @@
       setTimeout(() => {
         currentProtocol.value = false;
       }, 1000);
-      
+
       if (state.protocol === false) {
         sheep.$helper.toast('您已拒绝协议，无法继续登录');
       } else {
@@ -304,7 +305,7 @@
   .agreement-text {
     color: $dark-9;
   }
-  
+
   .agreement-title {
     font-size: 28rpx;
     color: $dark-9;
@@ -312,12 +313,12 @@
     width: 100%;
     padding-left: 60rpx;
   }
-  
+
   .agreement-options-container {
     width: 100%;
     padding-left: 100rpx;
   }
-  
+
   .agreement-option {
     width: 100%;
     display: flex;

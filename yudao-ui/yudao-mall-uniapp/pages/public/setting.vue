@@ -33,11 +33,7 @@
           clickable
           :border="false"
           class="list-border"
-          @tap="
-            sheep.$router.go('/pages/public/richtext', {
-              title: '关于我们'
-            })
-          "
+          @tap="sheep.$router.go('/pages/public/about')"
         />
         <!-- 为了过审 只有 iOS-App 有注销账号功能 -->
         <uni-list-item
@@ -55,26 +51,12 @@
     <view class="set-footer ss-flex-col ss-row-center ss-col-center">
       <view class="agreement-box ss-flex ss-col-center ss-m-b-40">
         <view class="ss-flex ss-col-center ss-m-b-10">
-          <view
-            class="tcp-text"
-            @tap="
-              sheep.$router.go('/pages/public/richtext', {
-                title: '用户协议'
-              })
-            "
-          >
-            《用户协议》
+          <view class="tcp-text" @tap="sheep.$router.go('/pages/public/user-agreement')">
+            《用户服务协议》
           </view>
           <view class="agreement-text">与</view>
-          <view
-            class="tcp-text"
-            @tap="
-              sheep.$router.go('/pages/public/richtext', {
-                title: '隐私协议'
-              })
-            "
-          >
-            《隐私协议》
+          <view class="tcp-text" @tap="sheep.$router.go('/pages/public/privacy-policy')">
+            《隐私政策》
           </view>
         </view>
       </view>

@@ -168,14 +168,18 @@
         </view>
       </view>
 
-      <view
-        class="agreement ss-flex ss-col-center ss-m-x-20 ss-m-t-10"
-        @tap="state.agree = !state.agree"
-      >
-        <text :class="state.agree ? 'cicon-check-round' : 'cicon-circle'" class="agree-icon" />
-        <text class="agreement-text ss-m-l-10">
-          我已确认以上班级、学校与学费信息，并同意《报名协议》及退款政策
-        </text>
+      <view class="agreement ss-flex ss-m-x-20 ss-m-t-10" @tap="state.agree = !state.agree">
+        <text
+          :class="state.agree ? 'cicon-check-round agree-checked' : 'cicon-circle'"
+          class="agree-icon"
+        />
+        <view class="agreement-text ss-m-l-10">
+          我已确认以上班级、学校与学费信息，并已阅读并同意
+          <text class="agreement-link" @tap.stop="openAgreement('user')">《用户服务协议》</text>
+          和
+          <text class="agreement-link" @tap.stop="openAgreement('privacy')">《隐私政策》</text>
+          及退款政策
+        </view>
       </view>
 
       <view class="ss-m-t-40" />
@@ -354,6 +358,12 @@
         if (res.confirm) goStudentInfo();
       },
     });
+  }
+
+  function openAgreement(type) {
+    sheep.$router.go(
+      type === 'privacy' ? '/pages/public/privacy-policy' : '/pages/public/user-agreement',
+    );
   }
 
   async function submit() {
@@ -702,6 +712,10 @@
   .agreement-text {
     flex: 1;
     line-height: 1.5;
+  }
+
+  .agreement-link {
+    color: var(--ui-BG-Main);
   }
 
   // ---- 底部提交栏 ----

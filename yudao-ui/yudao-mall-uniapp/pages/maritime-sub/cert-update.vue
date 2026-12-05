@@ -207,6 +207,18 @@
             </text>
           </view>
         </scroll-view>
+        <view class="consent-row ss-flex ss-m-x-30 ss-m-b-10" @tap="state.agree = !state.agree">
+          <text
+            :class="state.agree ? 'cicon-check-round agree-checked' : 'cicon-circle'"
+            class="agree-icon"
+          />
+          <view class="consent-text ss-m-l-10">
+            我已阅读并同意
+            <text class="agreement-link" @tap.stop="openAgreement('user')">《用户服务协议》</text>
+            和
+            <text class="agreement-link" @tap.stop="openAgreement('privacy')">《隐私政策》</text>
+          </view>
+        </view>
         <view class="date-panel-foot">
           <view class="foot-price-box ss-flex-1">
             <text class="foot-price">¥{{ yuan(totalAmount) }}</text>
@@ -278,6 +290,7 @@
     selected: {}, // code -> { date, period }
     studentInfo: {},
     submitting: false,
+    agree: false,
     presetCode: '',
     initialId: null,
     loadError: false,
@@ -732,10 +745,20 @@
     });
   }
 
+  function openAgreement(type) {
+    sheep.$router.go(
+      type === 'privacy' ? '/pages/public/privacy-policy' : '/pages/public/user-agreement',
+    );
+  }
+
   async function submit() {
     if (state.submitting || !canSubmit.value) return;
     if (!studentInfoComplete.value) {
       promptCompleteStudentInfo();
+      return;
+    }
+    if (!state.agree) {
+      sheep.$helper.toast('请先阅读并同意《用户服务协议》《隐私政策》');
       return;
     }
     if (!ID_CARD_RE.test(state.studentInfo.idCard)) {
@@ -1385,6 +1408,26 @@
     margin-left: 8rpx;
     color: $ink-3;
     font-size: 22rpx;
+  }
+
+  .consent-row {
+    font-size: 24rpx;
+    line-height: 1.6;
+    color: #666;
+  }
+
+  .agree-icon {
+    flex-shrink: 0;
+    font-size: 32rpx;
+    color: #999;
+  }
+
+  .agree-checked {
+    color: var(--ui-BG-Main);
+  }
+
+  .agreement-link {
+    color: var(--ui-BG-Main);
   }
 
   .submit-btn {

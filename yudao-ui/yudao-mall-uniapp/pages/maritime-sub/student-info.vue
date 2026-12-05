@@ -36,6 +36,20 @@
         </view>
       </uni-forms>
 
+      <view class="agreement ss-flex ss-m-t-30" @tap="state.agree = !state.agree">
+        <text
+          :class="state.agree ? 'cicon-check-round agree-checked' : 'cicon-circle'"
+          class="agree-icon"
+        />
+        <view class="agreement-text ss-m-l-10">
+          我已阅读并同意
+          <text class="agreement-link" @tap.stop="openAgreement('user')">《用户服务协议》</text>
+          和
+          <text class="agreement-link" @tap.stop="openAgreement('privacy')">《隐私政策》</text>
+          ，同意平台为报名审核、证书办理及联系本人收集和使用上述信息。
+        </view>
+      </view>
+
       <button class="ss-reset-button save-btn ss-m-t-40" :disabled="state.saving" @tap="submit">
         {{ state.saving ? '保存中...' : '保存' }}
       </button>
@@ -54,6 +68,7 @@
   const formRef = ref(null);
   const state = reactive({
     saving: false,
+    agree: false,
   });
   const formData = reactive({
     realName: '',
@@ -92,6 +107,12 @@
     formData.phone = data.phone || '';
   }
 
+  function openAgreement(type) {
+    sheep.$router.go(
+      type === 'privacy' ? '/pages/public/privacy-policy' : '/pages/public/user-agreement',
+    );
+  }
+
   async function submit() {
     if (state.saving) {
       return;
@@ -102,6 +123,10 @@
       // 校验失败：字段下方虽有红字，但页面较长时容易被忽略，补一条显眼的 toast
       const first = Array.isArray(errors) ? errors[0] : errors;
       sheep.$helper.toast(first?.errorMessage || '请检查填写内容');
+      return;
+    }
+    if (!state.agree) {
+      sheep.$helper.toast('请先阅读并同意《用户服务协议》《隐私政策》');
       return;
     }
     state.saving = true;
@@ -146,6 +171,31 @@
   .form-card {
     background: #fff;
     border-radius: 16rpx;
+  }
+
+  .agreement {
+    padding: 24rpx;
+    font-size: 24rpx;
+    line-height: 1.6;
+    color: #666;
+  }
+
+  .agree-icon {
+    flex-shrink: 0;
+    font-size: 32rpx;
+    color: #999;
+  }
+
+  .agreement-text {
+    color: #666;
+  }
+
+  .agree-checked {
+    color: var(--ui-BG-Main);
+  }
+
+  .agreement-link {
+    color: var(--ui-BG-Main);
   }
 
   .save-btn {
