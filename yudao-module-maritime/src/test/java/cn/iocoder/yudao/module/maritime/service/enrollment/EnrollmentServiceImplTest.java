@@ -272,6 +272,36 @@ public class EnrollmentServiceImplTest extends BaseDbUnitTest {
     }
 
     @Test
+    public void testHandleDepositPaid_certUpdate_twoCourses() {
+        // 2 门课程合计 600 元，只生成一张 FULL 订单
+        CourseSessionDO session = insertCertUpdateSession(30, 0);
+        LocalDate z01Date = LocalDate.now().plusDays(1);
+        LocalDate z02Date = LocalDate.now().plusDays(2);
+        insertCertUpdateFeeConfig(session.getId(), z01Date, z02Date);
+        AppEnrollmentCreateReqVO reqVO = buildCreateReqVO(session.getId());
+        reqVO.setSelectedFees(List.of(
+                selectedFee("Z01", z01Date, "AM"),
+                selectedFee("Z02", z02Date, "AM")));
+        AppEnrollmentCreateRespVO respVO = enrollmentService.createEnrollmentForApp(reqVO, randomLongId());
+
+        EnrollmentOrderDO order = enrollmentOrderMapper.selectById(respVO.getOrderId());
+        when(payOrderApi.getOrder(any()))
+                .thenReturn(buildSuccessPayOrder(order.getOrderNo(), 60000)); // 600.00 元
+
+        enrollmentService.handleDepositPaid(order.getOrderNo(), 666L);
+
+        // 订单、报名状态都应正确推进，已付金额为两门课程合计
+        EnrollmentOrderDO updatedOrder = enrollmentOrderMapper.selectById(order.getId());
+        assertEquals("PAID", updatedOrder.getOrderStatus());
+        assertNotNull(updatedOrder.getPayTime());
+
+        EnrollmentDO updatedEnrollment = enrollmentMapper.selectById(respVO.getEnrollmentId());
+        assertEquals("PAID_OFF", updatedEnrollment.getEnrollmentStatus());
+        assertEquals(0, new BigDecimal("600.00").compareTo(updatedEnrollment.getPaidAmount()));
+        assertEquals(2, updatedEnrollment.getSelectedOptionalFees().size());
+    }
+
+    @Test
     public void testCreateEnrollmentForApp_certUpdate_twoDayPair() {
         CourseSessionDO session = insertCertUpdateSession(30, 0);
         LocalDate thursday = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.THURSDAY));

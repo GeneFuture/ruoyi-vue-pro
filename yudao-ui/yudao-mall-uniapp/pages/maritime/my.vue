@@ -29,16 +29,23 @@
           <text class="cicon-forward" />
         </view>
       </view>
+      <view class="menu-item ss-flex ss-row-between ss-col-center" @tap="onContactService">
+        <view class="menu-title">联系客服</view>
+        <text class="cicon-forward" />
+      </view>
       <view class="menu-item ss-flex ss-row-between ss-col-center" @tap="goSetting">
         <view class="menu-title">系统设置</view>
         <text class="cicon-forward" />
       </view>
     </view>
+
+    <!-- 企业微信客服 / 联系二维码 -->
+    <s-maritime-contact ref="contactRef" />
   </s-layout>
 </template>
 
 <script setup>
-  import { computed, reactive } from 'vue';
+  import { computed, reactive, ref } from 'vue';
   import { onShow, onPullDownRefresh } from '@dcloudio/uni-app';
   import sheep from '@/sheep';
   import { showAuthModal } from '@/sheep/hooks/useModal';
@@ -47,6 +54,7 @@
   const state = reactive({
     unreadCount: 0,
   });
+  const contactRef = ref();
 
   const isLogin = computed(() => sheep.$store('user').isLogin);
   const userInfo = computed(() => sheep.$store('user').userInfo);
@@ -89,6 +97,11 @@
 
   function goSetting() {
     sheep.$router.go('/pages/public/setting');
+  }
+
+  function onContactService() {
+    // 优先一键打开企业微信客服；没有配置或调起失败时降级展示联系二维码
+    contactRef.value?.open({ mode: 'customer-service' });
   }
 
   onShow(() => {

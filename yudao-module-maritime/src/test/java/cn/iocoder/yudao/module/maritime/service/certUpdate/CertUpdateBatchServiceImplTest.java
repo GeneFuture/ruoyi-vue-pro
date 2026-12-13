@@ -4,14 +4,18 @@ import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
 import cn.iocoder.yudao.module.maritime.controller.admin.certUpdate.vo.CertUpdateBatchSaveReqVO;
 import cn.iocoder.yudao.module.maritime.controller.admin.certUpdate.vo.CertUpdateGeneratePreviewReqVO;
 import cn.iocoder.yudao.module.maritime.controller.admin.certUpdate.vo.CertUpdateGeneratePreviewRespVO;
+import cn.iocoder.yudao.module.maritime.controller.admin.certUpdate.vo.CertUpdateDateStatsRespVO;
 import cn.iocoder.yudao.module.maritime.controller.admin.certUpdate.vo.CertUpdateVenueVO;
 import cn.iocoder.yudao.module.maritime.controller.app.certUpdate.vo.AppCertUpdateSessionRespVO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseDO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollment.EnrollmentDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.OptionalFeeItem;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.SelectedOptionalFee;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.sessionFeeConfig.SessionFeeConfigDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.sessionVenue.SessionVenueDO;
 import cn.iocoder.yudao.module.maritime.dal.mysql.course.CourseMapper;
+import cn.iocoder.yudao.module.maritime.dal.mysql.enrollment.EnrollmentMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.session.CourseSessionMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.sessionFeeConfig.SessionFeeConfigMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.sessionVenue.SessionVenueMapper;
@@ -49,6 +53,8 @@ public class CertUpdateBatchServiceImplTest extends BaseDbUnitTest {
     private SessionVenueMapper sessionVenueMapper;
     @Resource
     private CourseMapper courseMapper;
+    @Resource
+    private EnrollmentMapper enrollmentMapper;
 
     private Long createCourse(String name) {
         CourseDO course = new CourseDO();
@@ -266,6 +272,53 @@ public class CertUpdateBatchServiceImplTest extends BaseDbUnitTest {
         assertNotNull(respVO.getItems().get(0).getCourse());
         assertEquals(z01, respVO.getItems().get(0).getCourse().getId());
         assertEquals("基本安全培训更新（Z01）", respVO.getItems().get(0).getCourse().getName());
+    }
+
+    @Test
+    public void testGetDateStats_twoCoursesPaid() {
+        CourseSessionDO session = CourseSessionDO.builder()
+                .courseId(0L)
+                .sessionType("CERT_UPDATE")
+                .sessionCode("CU-" + System.nanoTime())
+                .sessionName("2026年12月合格证更新")
+                .durationDays(31)
+                .startDate(LocalDate.now())
+                .endDate(LocalDate.now().plusDays(30))
+                .maxStudents(30)
+                .enrolledCount(1)
+                .sessionStatus("OPEN")
+                .build();
+        courseSessionMapper.insert(session);
+
+        // 一张报名单选中 Z01 + Z02，合计 600 元，已通过一张 FULL 订单支付
+        EnrollmentDO enrollment = EnrollmentDO.builder()
+                .enrollmentNo("EN" + System.nanoTime())
+                .memberId(1L)
+                .sessionId(session.getId())
+                .realName("张三")
+                .idCard("110101199001011234")
+                .phone("13800138000")
+                .totalAmount(new BigDecimal("600.00"))
+                .depositAmountSnapshot(BigDecimal.ZERO)
+                .balanceAmount(BigDecimal.ZERO)
+                .paidAmount(new BigDecimal("600.00"))
+                .enrollmentStatus("PAID_OFF")
+                .selectedOptionalFees(List.of(
+                        SelectedOptionalFee.builder().code("Z01").name("基本安全更新")
+                                .amount(new BigDecimal("400.00")).date("2026-12-15").period("AM").build(),
+                        SelectedOptionalFee.builder().code("Z02").name("精通艇筏更新")
+                                .amount(new BigDecimal("200.00")).date("2026-12-16").period("AM").build()))
+                .build();
+        enrollmentMapper.insert(enrollment);
+
+        List<CertUpdateDateStatsRespVO> stats = certUpdateBatchService.getDateStats(session.getId());
+
+        // 两门课程各自所在日期都应计入「已选/已支付」，且不会重复累加同一张订单
+        assertEquals(2, stats.size());
+        assertEquals(1, stats.get(0).getSelectedCount());
+        assertEquals(1, stats.get(0).getPaidCount());
+        assertEquals(1, stats.get(1).getSelectedCount());
+        assertEquals(1, stats.get(1).getPaidCount());
     }
 
 }

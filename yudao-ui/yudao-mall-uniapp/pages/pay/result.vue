@@ -41,12 +41,15 @@
         </button>
       </view>
     </view>
+
+    <!-- 报名成功后展示企业微信联系二维码 -->
+    <s-maritime-contact ref="contactRef" />
   </s-layout>
 </template>
 
 <script setup>
   import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
-  import { computed, reactive } from 'vue';
+  import { computed, reactive, ref } from 'vue';
   import { isEmpty } from 'lodash-es';
   import sheep from '@/sheep';
   import PayOrderApi from '@/sheep/api/pay/order';
@@ -60,6 +63,8 @@
     counter: 0, // 获取结果次数
   });
   let pollTimer = null;
+  const contactRef = ref();
+  let contactShown = false;
 
   function schedulePoll(callback, delay) {
     if (pollTimer) clearTimeout(pollTimer);
@@ -134,13 +139,11 @@
       if (state.orderInfo.status !== 0) {
         // 非待支付，可能是已支付，可能是已退款
         state.result = 'paid';
-        // #ifdef MP
-        uni.showModal({
-          title: '支付结果',
-          showCancel: false, // 不要取消按钮
-          content: '支付成功',
-        });
-        // #endif
+        if (state.orderInfo.status === 10) {
+          showPaidContact();
+        } else {
+          showPaidModal();
+        }
         return;
       }
     }
@@ -155,6 +158,44 @@
       state.result = 'failed';
       showRepayModal();
     }
+  }
+
+  /** 支付成功提示（非海员报名或未配置联系信息时使用） */
+  function showPaidModal() {
+    // #ifdef MP
+    uni.showModal({
+      title: '支付结果',
+      showCancel: false, // 不要取消按钮
+      content: '支付成功',
+    });
+    // #endif
+  }
+
+  /** 海员报名支付成功后弹出企业微信联系二维码 */
+  function showPaidContact() {
+    if (state.orderType !== 'maritime') {
+      showPaidModal();
+      return;
+    }
+    if (contactShown) {
+      return;
+    }
+    contactShown = true;
+    // 等支付成功页渲染完成后再弹窗，避免被页面初始化遮挡
+    setTimeout(() => {
+      contactRef.value
+        ?.open({
+          mode: 'qrcode',
+          title: '报名成功',
+          subtitle: '长按识别二维码，添加老师企业微信，获取开班通知',
+        })
+        .then((shown) => {
+          // 未配置联系二维码时，保留原来的支付成功提示
+          if (!shown) {
+            showPaidModal();
+          }
+        });
+    }, 300);
   }
 
   function onOrder() {
