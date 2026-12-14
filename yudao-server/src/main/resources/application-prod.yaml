@@ -181,6 +181,11 @@ yudao:
     order-notify-url: ${PAY_ORDER_NOTIFY_URL:https://your-cloud-run-domain/admin-api/pay/notify/order}
     refund-notify-url: ${PAY_REFUND_NOTIFY_URL:https://your-cloud-run-domain/admin-api/pay/notify/refund}
     transfer-notify-url: ${PAY_TRANSFER_NOTIFY_URL:https://your-cloud-run-domain/admin-api/pay/notify/transfer}
+  # 生产环境必须使用随机验证码；application.yaml 里的 9999 仅供本地/开发测试。
+  # 否则任何人可用 9999 登录任意手机号（不存在则自动注册会员），并重置任意会员密码。
+  sms-code:
+    begin-code: 100000
+    end-code: 999999
   demo: false # 关闭演示模式
   api-encrypt:
     enable: false # 与前端 VITE_APP_API_ENCRYPT_ENABLE 保持一致

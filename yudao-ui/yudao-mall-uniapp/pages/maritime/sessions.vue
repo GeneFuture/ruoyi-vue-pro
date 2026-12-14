@@ -88,9 +88,21 @@
               ¥{{ Number(item.priceFrom || 0).toFixed(0) }} 起
             </text>
           </view>
-          <view class="ss-flex ss-col-center" v-else-if="item.depositAmount">
-            <text class="price-label">定金</text>
-            <text class="price-num ss-m-l-8">¥{{ Number(item.depositAmount).toFixed(0) }}</text>
+          <view
+            class="ss-flex ss-col-center"
+            v-else-if="item.tuitionAmount || showDeposit(item)"
+          >
+            <text v-if="item.tuitionAmount" class="price-label">学费</text>
+            <text v-if="item.tuitionAmount" class="price-num ss-m-l-8">
+              ¥{{ yuan(item.tuitionAmount) }}
+            </text>
+            <text
+              v-if="showDeposit(item)"
+              class="deposit-text"
+              :class="{ 'ss-m-l-12': item.tuitionAmount }"
+            >
+              定金 ¥{{ yuan(item.depositAmount) }}
+            </text>
             <text class="groupon-badge ss-m-l-12" v-if="item.isGrouponEnabled">可拼团</text>
           </view>
           <view v-else />
@@ -148,7 +160,7 @@
   import { concat } from 'lodash-es';
   import sheep from '@/sheep';
   import SessionApi from '@/sheep/api/maritime/session';
-  import { seatPercent } from '@/utils/maritime';
+  import { seatPercent, yuan } from '@/utils/maritime';
 
   const state = reactive({
     loading: false,
@@ -167,6 +179,13 @@
       pageSize: 10,
     },
   });
+
+  /** 定金为 0 或 ≥ 学费时按全款报名，列表不再展示定金 */
+  function showDeposit(item) {
+    const tuition = Number(item.tuitionAmount || 0);
+    const deposit = Number(item.depositAmount || 0);
+    return deposit > 0 && (tuition <= 0 || deposit < tuition);
+  }
 
   /** 报名截止紧迫提示（7 天内） */
   function deadlineText(item) {
@@ -387,6 +406,12 @@
         font-size: 32rpx;
         font-weight: 700;
         color: $brand-blue;
+      }
+
+      .deposit-text {
+        font-size: 22rpx;
+        color: #999;
+        flex-shrink: 0;
       }
 
       .groupon-badge {

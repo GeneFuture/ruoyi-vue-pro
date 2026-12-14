@@ -24,7 +24,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
-import static cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils.getLoginUserId;
 
 @Tag(name = "用户 APP - 认证")
 @RestController
@@ -69,30 +68,13 @@ public class AppAuthController {
         return success(authService.refreshToken(refreshToken));
     }
 
-    // ========== 短信登录相关 ==========
-
-    @PostMapping("/sms-login")
-    @Operation(summary = "使用手机 + 验证码登录")
-    @PermitAll
-    public CommonResult<AppAuthLoginRespVO> smsLogin(@RequestBody @Valid AppAuthSmsLoginReqVO reqVO) {
-        return success(authService.smsLogin(reqVO));
-    }
-
-    @PostMapping("/send-sms-code")
-    @Operation(summary = "发送手机验证码")
-    @PermitAll
-    public CommonResult<Boolean> sendSmsCode(@RequestBody @Valid AppAuthSmsSendReqVO reqVO) {
-        authService.sendSmsCode(getLoginUserId(), reqVO);
-        return success(true);
-    }
-
-    @PostMapping("/validate-sms-code")
-    @Operation(summary = "校验手机验证码")
-    @PermitAll
-    public CommonResult<Boolean> validateSmsCode(@RequestBody @Valid AppAuthSmsValidateReqVO reqVO) {
-        authService.validateSmsCode(getLoginUserId(), reqVO);
-        return success(true);
-    }
+    // ========== 短信登录相关（已下线） ==========
+    // 2026-12-14：生产会员登录只使用微信小程序授权（/weixin-mini-app-login）。
+    // 为避免短信验证码固定码/暴力破解风险，以下接口已下线：
+    //   POST /member/auth/sms-login
+    //   POST /member/auth/send-sms-code
+    //   POST /member/auth/validate-sms-code
+    // 如需恢复，必须先保证验证码为随机 6 位，并增加失败次数限制与 IP 限流。
 
     // ========== 社交登录相关 ==========
 
