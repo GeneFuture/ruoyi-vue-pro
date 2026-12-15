@@ -25,6 +25,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * {@link AdminEnrollmentQueryServiceImpl} 的单元测试类
@@ -59,6 +60,7 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
         assertEquals("GRP-TEST-001", detail.getGrouponInviteCode());
         assertEquals("IN_PROGRESS", detail.getGrouponStatus());
         assertEquals("1101**********2345", detail.getIdCardMasked());
+        assertEquals("110101199002022345", detail.getIdCard());
     }
 
     @Test
@@ -136,6 +138,7 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
         assertEquals("张三", row.getRealName());
         assertEquals("基本安全培训", row.getCourseName());
         assertEquals("GRP-TEST-001", row.getGrouponInviteCode());
+        assertNull(row.getIdCard());
     }
 
     private EnrollmentDO insertEnrollment() {

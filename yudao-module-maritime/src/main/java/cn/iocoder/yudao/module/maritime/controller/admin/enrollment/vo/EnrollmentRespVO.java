@@ -1,5 +1,6 @@
 package cn.iocoder.yudao.module.maritime.controller.admin.enrollment.vo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import java.util.*;
@@ -50,6 +51,10 @@ public class EnrollmentRespVO {
 
     @Schema(description = "身份证号（脱敏，前4后4中间*）")
     private String idCardMasked;
+
+    @Schema(description = "身份证号（明文，仅详情接口返回，用于复制）")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String idCard;
 
     @Schema(description = "手机号", requiredMode = Schema.RequiredMode.REQUIRED)
     private String phone;

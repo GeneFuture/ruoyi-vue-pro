@@ -57,7 +57,10 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
         if (enrollment == null) {
             return null;
         }
-        return convertList(Collections.singletonList(enrollment)).get(0);
+        EnrollmentRespVO vo = convertList(Collections.singletonList(enrollment)).get(0);
+        // 详情接口返回明文身份证号，供后台复制；列表接口不返回该字段
+        vo.setIdCard(enrollment.getIdCard());
+        return vo;
     }
 
     @Override
@@ -135,6 +138,8 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
                                      Map<Long, CourseDO> courseMap,
                                      Map<Long, GrouponRecordDO> grouponMap) {
         EnrollmentRespVO vo = BeanUtils.toBean(enrollment, EnrollmentRespVO.class);
+        // 明文身份证号仅详情接口返回，列表接口不返回
+        vo.setIdCard(null);
         // 身份证脱敏：前 4 后 4，中间固定 10 个 *
         String idCard = enrollment.getIdCard();
         if (StrUtil.isNotBlank(idCard) && idCard.length() >= 8) {
