@@ -2,10 +2,12 @@ package cn.iocoder.yudao.module.maritime.service.enrollment;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.test.core.ut.BaseDbUnitTest;
+import cn.iocoder.yudao.module.maritime.controller.admin.enrollment.vo.EnrollmentExcelVO;
 import cn.iocoder.yudao.module.maritime.controller.admin.enrollment.vo.EnrollmentPageReqVO;
 import cn.iocoder.yudao.module.maritime.controller.admin.enrollment.vo.EnrollmentRespVO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollment.EnrollmentDO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.SelectedOptionalFee;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.grouponRecord.GrouponRecordDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
 import cn.iocoder.yudao.module.maritime.dal.mysql.course.CourseMapper;
@@ -19,6 +21,7 @@ import org.springframework.context.annotation.Import;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -56,6 +59,67 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
         assertEquals("GRP-TEST-001", detail.getGrouponInviteCode());
         assertEquals("IN_PROGRESS", detail.getGrouponStatus());
         assertEquals("1101**********2345", detail.getIdCardMasked());
+    }
+
+    @Test
+    public void testGetEnrollmentExportList_idCardNotMasked() {
+        EnrollmentDO enrollment = insertEnrollment();
+        EnrollmentPageReqVO reqVO = new EnrollmentPageReqVO();
+        reqVO.setPageNo(1);
+        reqVO.setPageSize(10);
+
+        List<EnrollmentExcelVO> list = adminEnrollmentQueryService.getEnrollmentExportList(reqVO);
+
+        assertEquals(1, list.size());
+        EnrollmentExcelVO row = list.get(0);
+        assertEquals("110101199002022345", row.getIdCard());
+        assertEquals("基本安全培训", row.getCourseName());
+    }
+
+    @Test
+    public void testGetEnrollment_certUpdateSelectedCourseNames() {
+        CourseSessionDO session = CourseSessionDO.builder()
+                .courseId(0L)
+                .sessionType("CERT_UPDATE")
+                .sessionCode("CU-202611-001")
+                .sessionName("2026年11-12月合格证更新")
+                .durationDays(1)
+                .startDate(LocalDate.of(2026, 11, 2))
+                .endDate(LocalDate.of(2026, 11, 30))
+                .maxStudents(100)
+                .enrolledCount(1)
+                .sessionStatus("OPEN")
+                .build();
+        courseSessionMapper.insert(session);
+
+        EnrollmentDO enrollment = EnrollmentDO.builder()
+                .enrollmentNo("EN202611020002")
+                .memberId(101L)
+                .sessionId(session.getId())
+                .realName("李四")
+                .idCard("110101199103033456")
+                .phone("13900000000")
+                .totalAmount(new BigDecimal("600.00"))
+                .depositAmountSnapshot(BigDecimal.ZERO)
+                .balanceAmount(BigDecimal.ZERO)
+                .paidAmount(new BigDecimal("600.00"))
+                .enrollmentStatus("PAID_OFF")
+                .selectedOptionalFees(List.of(
+                        SelectedOptionalFee.builder().code("Z01").name("基本安全更新").build(),
+                        SelectedOptionalFee.builder().code("Z02").name("精通艇筏更新").build()))
+                .build();
+        enrollmentMapper.insert(enrollment);
+
+        EnrollmentRespVO detail = adminEnrollmentQueryService.getEnrollment(enrollment.getId());
+
+        assertEquals("基本安全更新、精通艇筏更新", detail.getCourseName());
+        EnrollmentPageReqVO reqVO = new EnrollmentPageReqVO();
+        reqVO.setPageNo(1);
+        reqVO.setPageSize(10);
+        List<EnrollmentExcelVO> excelList = adminEnrollmentQueryService.getEnrollmentExportList(reqVO);
+        assertEquals(1, excelList.size());
+        assertEquals("基本安全更新、精通艇筏更新", excelList.get(0).getCourseName());
+        assertEquals("110101199103033456", excelList.get(0).getIdCard());
     }
 
     @Test

@@ -97,8 +97,8 @@ public class AdminEnrollmentController {
     public void exportEnrollmentExcel(@Valid EnrollmentPageReqVO pageReqVO,
               HttpServletResponse response) throws IOException {
         pageReqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
-        List<EnrollmentRespVO> voList = adminEnrollmentQueryService.getEnrollmentPage(pageReqVO).getList();
-        ExcelUtils.write(response, "报名记录.xls", "数据", EnrollmentRespVO.class, voList);
+        List<EnrollmentExcelVO> voList = adminEnrollmentQueryService.getEnrollmentExportList(pageReqVO);
+        ExcelUtils.write(response, "报名记录.xls", "数据", EnrollmentExcelVO.class, voList);
     }
 
     @PutMapping("/confirm")

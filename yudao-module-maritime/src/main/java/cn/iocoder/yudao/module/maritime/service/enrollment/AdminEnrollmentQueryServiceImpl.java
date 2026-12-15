@@ -4,10 +4,13 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.module.maritime.controller.admin.enrollment.vo.EnrollmentExcelVO;
 import cn.iocoder.yudao.module.maritime.controller.admin.enrollment.vo.EnrollmentPageReqVO;
 import cn.iocoder.yudao.module.maritime.controller.admin.enrollment.vo.EnrollmentRespVO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollment.EnrollmentDO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.SelectedOptionalFee;
+import cn.iocoder.yudao.module.maritime.enums.CourseSessionTypeEnum;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.grouponRecord.GrouponRecordDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
 import cn.iocoder.yudao.module.maritime.dal.mysql.course.CourseMapper;
@@ -63,6 +66,46 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
         return new PageResult<>(convertList(pageResult.getList()), pageResult.getTotal());
     }
 
+    @Override
+    public List<EnrollmentExcelVO> getEnrollmentExportList(EnrollmentPageReqVO pageReqVO) {
+        PageResult<EnrollmentDO> pageResult = enrollmentMapper.selectPage(pageReqVO);
+        List<EnrollmentDO> enrollments = pageResult.getList();
+        if (CollUtil.isEmpty(enrollments)) {
+            return Collections.emptyList();
+        }
+        Set<Long> sessionIds = enrollments.stream()
+                .map(EnrollmentDO::getSessionId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, CourseSessionDO> sessionMap = getSessionMap(sessionIds);
+        Set<Long> courseIds = sessionMap.values().stream()
+                .map(CourseSessionDO::getCourseId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, CourseDO> courseMap = getCourseMap(courseIds);
+        return enrollments.stream()
+                .map(enrollment -> convertExcel(enrollment, sessionMap, courseMap))
+                .collect(Collectors.toList());
+    }
+
+    private EnrollmentExcelVO convertExcel(EnrollmentDO enrollment,
+                                           Map<Long, CourseSessionDO> sessionMap,
+                                           Map<Long, CourseDO> courseMap) {
+        EnrollmentExcelVO vo = BeanUtils.toBean(enrollment, EnrollmentExcelVO.class);
+        // 导出必须使用完整身份证号，不能脱敏
+        vo.setIdCard(enrollment.getIdCard());
+        CourseSessionDO session = sessionMap.get(enrollment.getSessionId());
+        if (session != null) {
+            vo.setSessionCode(session.getSessionCode());
+            vo.setSessionName(session.getSessionName());
+            vo.setSessionStartDate(session.getStartDate());
+            CourseDO course = courseMap.get(session.getCourseId());
+            if (course != null) {
+                vo.setCourseName(course.getName());
+            } else if (CourseSessionTypeEnum.CERT_UPDATE.getType().equals(session.getSessionType())) {
+                // 合格证更新月班没有单一课程，导出所选证书名称
+                vo.setCourseName(formatSelectedCertNames(enrollment.getSelectedOptionalFees()));
+            }
+        }
+        return vo;
+    }
+
     /**
      * 批量查询关联数据，避免逐条查询造成 N+1
      */
@@ -107,6 +150,9 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
             CourseDO course = courseMap.get(session.getCourseId());
             if (course != null) {
                 vo.setCourseName(course.getName());
+            } else if (CourseSessionTypeEnum.CERT_UPDATE.getType().equals(session.getSessionType())) {
+                // 合格证更新月班没有单一课程，用所选证书名称展示/导出“报了哪些课程”
+                vo.setCourseName(formatSelectedCertNames(enrollment.getSelectedOptionalFees()));
             }
         }
 
@@ -116,6 +162,17 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
             vo.setGrouponStatus(groupon.getGrouponStatus());
         }
         return vo;
+    }
+
+    private String formatSelectedCertNames(List<SelectedOptionalFee> selectedFees) {
+        if (CollUtil.isEmpty(selectedFees)) {
+            return null;
+        }
+        String names = selectedFees.stream()
+                .map(fee -> StrUtil.blankToDefault(fee.getName(), fee.getCode()))
+                .filter(StrUtil::isNotBlank)
+                .collect(Collectors.joining("、"));
+        return StrUtil.blankToDefault(names, null);
     }
 
     private Map<Long, CourseSessionDO> getSessionMap(Collection<Long> ids) {
