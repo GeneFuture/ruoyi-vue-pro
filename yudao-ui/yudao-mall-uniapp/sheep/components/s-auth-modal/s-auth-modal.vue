@@ -1,5 +1,5 @@
 <template>
-  <!-- 微信登录弹窗（Apple 风格底部卡片） -->
+  <!-- 登录弹窗（Apple 风格底部卡片） -->
   <su-popup :show="authType !== ''" round="28" :showClose="false" @close="closeAuthModal">
     <view class="login-wrap">
       <view class="sheet-grabber" />
@@ -30,14 +30,14 @@
       </view>
 
       <view v-show="!privacyState.visible">
-        <!-- 微信登录 wechatLogin -->
+        <!-- 登录 wechatLogin -->
         <view v-if="authType === 'wechatLogin'" class="wechat-login">
           <view class="login-header">
-            <view class="login-title">微信登录</view>
-            <view class="login-subtitle">使用微信绑定的手机号一键登录</view>
+            <view class="login-title">登录</view>
+            <view class="login-subtitle">使用手机号快捷登录</view>
           </view>
 
-          <!-- 同意协议后拉起微信手机号授权 -->
+          <!-- 同意协议后拉起手机号快捷验证 -->
           <button
             v-if="state.protocol === true"
             class="ss-reset-button wechat-login-btn"
@@ -45,7 +45,7 @@
             open-type="getPhoneNumber"
             @getphonenumber="getPhoneNumber"
           >
-            微信一键登录
+            手机号快捷登录
           </button>
           <button
             v-else
@@ -53,7 +53,7 @@
             hover-class="tap-hover"
             @tap="onWechatLoginTap"
           >
-            微信一键登录
+            手机号快捷登录
           </button>
 
           <!-- 用户协议的勾选 -->
@@ -152,7 +152,7 @@
   // 拒绝微信隐私保护指引
   function onRefusePrivacy() {
     disagreePrivacy();
-    sheep.$helper.toast('需要同意隐私保护指引后才能微信登录');
+    sheep.$helper.toast('需要同意隐私保护指引后才能登录');
   }
 
   // 同意协议
@@ -202,7 +202,7 @@
           } else {
             // 用户已同意隐私协议但仍被拦截，基本是隐私保护指引配置未生效/未声明手机号
             console.warn('[微信登录] 已同意隐私协议仍被拦截，请检查隐私保护指引:', detail, res);
-            sheep.$helper.toast('微信隐私校验未通过，请联系管理员检查隐私保护指引');
+            sheep.$helper.toast('隐私校验未通过，请联系管理员检查隐私保护指引');
           }
         },
         fail: () => requestPrivacyAuthorization(),
@@ -220,24 +220,24 @@
       console.warn('[微信登录] getPhoneNumber 失败:', detail);
       const errMsg = detail.errMsg || '';
       if (errMsg.includes('user deny')) {
-        sheep.$helper.toast('已取消微信授权');
+        sheep.$helper.toast('已取消授权');
       } else if (isNotDeclared(detail)) {
         console.warn('[微信登录] 隐私保护指引未声明手机号接口:', detail);
         sheep.$helper.toast('隐私保护指引未声明手机号，请联系管理员配置');
       } else if (errMsg.includes('privacy')) {
         handlePrivacyError(detail);
       } else if (errMsg.includes('no permission') || errMsg.includes('access denied')) {
-        sheep.$helper.toast('小程序未开通手机号快速验证权限');
+        sheep.$helper.toast('手机号快捷登录暂不可用，请联系管理员');
       } else if (errMsg.includes('devtools') || errMsg.includes('not supported')) {
         sheep.$helper.toast('开发者工具不支持，请真机调试');
       } else {
-        sheep.$helper.toast(`微信登录失败：${errMsg || '未知错误'}`);
+        sheep.$helper.toast(`登录失败：${errMsg || '未知错误'}`);
       }
       return;
     }
     if (!detail.code) {
       console.warn('[微信登录] 未返回手机号 code:', detail);
-      sheep.$helper.toast('未获取到手机号授权码，请升级微信后重试');
+      sheep.$helper.toast('未获取到手机号验证信息，请更新版本后重试');
       return;
     }
     // 登录前必须先同意用户协议/隐私协议
