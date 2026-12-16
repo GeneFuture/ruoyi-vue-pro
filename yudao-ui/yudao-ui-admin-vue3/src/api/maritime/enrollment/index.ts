@@ -16,6 +16,8 @@ export interface Enrollment {
   grouponStatus?: string
   realName?: string
   idCardMasked?: string
+  /** 身份证号明文，仅详情接口返回，用于复制 */
+  idCard?: string
   phone?: string
   totalAmount?: string
   depositAmountSnapshot?: string

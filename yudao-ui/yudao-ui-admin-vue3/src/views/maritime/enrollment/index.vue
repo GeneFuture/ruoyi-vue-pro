@@ -223,7 +223,17 @@
         {{ currentDetail.phone || '-' }}
       </el-descriptions-item>
       <el-descriptions-item label="身份证号">
-        {{ currentDetail.idCardMasked || '-' }}
+        <span>{{ currentDetail.idCardMasked || '-' }}</span>
+        <el-button
+          v-if="currentDetail.idCard"
+          link
+          type="primary"
+          size="small"
+          class="ml-8px"
+          @click="copyIdCard"
+        >
+          <Icon icon="ep:copy-document" class="mr-2px" />复制
+        </el-button>
       </el-descriptions-item>
       <el-descriptions-item label="报名时间">
         {{ currentDetail.createTime ? formatDate(currentDetail.createTime) : '-' }}
@@ -358,6 +368,7 @@
 
 <script setup lang="ts">
 import dayjs from 'dayjs'
+import { useClipboard } from '@vueuse/core'
 import { dateFormatter, formatDate } from '@/utils/formatTime'
 import download from '@/utils/download'
 import {
@@ -500,9 +511,34 @@ const openForm = (id: number) => {
 /** 详情弹窗 */
 const detailVisible = ref(false)
 const currentDetail = ref<Enrollment>()
-const openDetail = (row: Enrollment) => {
+const openDetail = async (row: Enrollment) => {
   currentDetail.value = row
   detailVisible.value = true
+  // 详情接口会返回明文身份证号，供「复制」按钮使用
+  const detail = await EnrollmentApi.getEnrollment(row.id).catch(() => null)
+  if (detail && currentDetail.value?.id === row.id) {
+    currentDetail.value = detail
+  }
+}
+
+// 复制身份证号到剪贴板（legacy: true 兼容 HTTP 环境）
+const { copy: copyToClipboard, isSupported: clipboardSupported } = useClipboard({ legacy: true })
+const copyIdCard = async () => {
+  const idCard = currentDetail.value?.idCard
+  if (!idCard) {
+    message.warning('暂无身份证号可复制')
+    return
+  }
+  if (!clipboardSupported.value) {
+    message.error('当前浏览器不支持复制，请手动复制')
+    return
+  }
+  try {
+    await copyToClipboard(idCard)
+    message.success('身份证号已复制到剪贴板')
+  } catch {
+    message.error('复制失败，请手动复制')
+  }
 }
 
 /** 导出按钮操作 */
