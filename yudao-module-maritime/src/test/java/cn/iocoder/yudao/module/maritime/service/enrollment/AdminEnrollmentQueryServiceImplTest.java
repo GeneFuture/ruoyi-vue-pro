@@ -76,6 +76,7 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
         EnrollmentExcelVO row = list.get(0);
         assertEquals("110101199002022345", row.getIdCard());
         assertEquals("基本安全培训", row.getCourseName());
+        assertNull(row.getSelectedCourseDates());
     }
 
     @Test
@@ -107,8 +108,10 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
                 .paidAmount(new BigDecimal("600.00"))
                 .enrollmentStatus("PAID_OFF")
                 .selectedOptionalFees(List.of(
-                        SelectedOptionalFee.builder().code("Z01").name("基本安全更新").build(),
-                        SelectedOptionalFee.builder().code("Z02").name("精通艇筏更新").build()))
+                        SelectedOptionalFee.builder().code("Z01").name("基本安全更新")
+                                .date("2026-11-26").endDate("2026-11-27").period("ALL").build(),
+                        SelectedOptionalFee.builder().code("Z02").name("精通艇筏更新")
+                                .date("2026-11-28").period("AM").build()))
                 .build();
         enrollmentMapper.insert(enrollment);
 
@@ -121,6 +124,8 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
         List<EnrollmentExcelVO> excelList = adminEnrollmentQueryService.getEnrollmentExportList(reqVO);
         assertEquals(1, excelList.size());
         assertEquals("基本安全更新、精通艇筏更新", excelList.get(0).getCourseName());
+        assertEquals("基本安全更新：2026-11-26~2026-11-27 全天；精通艇筏更新：2026-11-28 上午",
+                excelList.get(0).getSelectedCourseDates());
         assertEquals("110101199103033456", excelList.get(0).getIdCard());
     }
 

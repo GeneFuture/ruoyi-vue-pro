@@ -1,6 +1,7 @@
 package cn.iocoder.yudao.module.maritime.controller.admin.enrollment.vo;
 
 import cn.idev.excel.annotation.ExcelProperty;
+import cn.idev.excel.annotation.write.style.ColumnWidth;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -29,6 +30,10 @@ public class EnrollmentExcelVO {
 
     @ExcelProperty("开班日期")
     private LocalDate sessionStartDate;
+
+    @ExcelProperty("所选课程及日期")
+    @ColumnWidth(50)
+    private String selectedCourseDates;
 
     @ExcelProperty("真实姓名")
     private String realName;

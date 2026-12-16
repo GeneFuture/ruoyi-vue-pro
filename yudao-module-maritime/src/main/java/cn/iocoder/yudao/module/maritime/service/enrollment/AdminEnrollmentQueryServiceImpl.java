@@ -10,6 +10,7 @@ import cn.iocoder.yudao.module.maritime.controller.admin.enrollment.vo.Enrollmen
 import cn.iocoder.yudao.module.maritime.dal.dataobject.course.CourseDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollment.EnrollmentDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.SelectedOptionalFee;
+import cn.iocoder.yudao.module.maritime.enums.CertUpdatePeriodEnum;
 import cn.iocoder.yudao.module.maritime.enums.CourseSessionTypeEnum;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.grouponRecord.GrouponRecordDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
@@ -21,6 +22,7 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -104,6 +106,8 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
             } else if (CourseSessionTypeEnum.CERT_UPDATE.getType().equals(session.getSessionType())) {
                 // 合格证更新月班没有单一课程，导出所选证书名称
                 vo.setCourseName(formatSelectedCertNames(enrollment.getSelectedOptionalFees()));
+                // 每张证书的上课日期/时段保存在报名快照中，按证书逐项拼出便于核对
+                vo.setSelectedCourseDates(formatSelectedCertDates(enrollment.getSelectedOptionalFees()));
             }
         }
         return vo;
@@ -178,6 +182,50 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
                 .filter(StrUtil::isNotBlank)
                 .collect(Collectors.joining("、"));
         return StrUtil.blankToDefault(names, null);
+    }
+
+    /**
+     * 格式化合格证更新选中项的“证书：日期 时段”，多项用“；”分隔。
+     * 示例：基本安全更新：2026-11-26~2026-11-27 全天；精通艇筏更新：2026-11-28 上午
+     */
+    private String formatSelectedCertDates(List<SelectedOptionalFee> selectedFees) {
+        if (CollUtil.isEmpty(selectedFees)) {
+            return null;
+        }
+        String text = selectedFees.stream()
+                .map(this::formatSelectedCertDate)
+                .filter(StrUtil::isNotBlank)
+                .collect(Collectors.joining("；"));
+        return StrUtil.blankToDefault(text, null);
+    }
+
+    private String formatSelectedCertDate(SelectedOptionalFee fee) {
+        if (fee == null) {
+            return null;
+        }
+        String name = StrUtil.blankToDefault(fee.getName(), fee.getCode());
+        String date = StrUtil.trimToEmpty(fee.getDate());
+        String endDate = StrUtil.trimToEmpty(fee.getEndDate());
+        if (StrUtil.isNotBlank(date) && StrUtil.isNotBlank(endDate) && !Objects.equals(date, endDate)) {
+            date = date + "~" + endDate;
+        }
+        CertUpdatePeriodEnum periodEnum = CertUpdatePeriodEnum.getByPeriod(fee.getPeriod());
+        String periodName = periodEnum != null ? periodEnum.getName() : StrUtil.trimToEmpty(fee.getPeriod());
+        List<String> dateParts = new ArrayList<>();
+        if (StrUtil.isNotBlank(date)) {
+            dateParts.add(date);
+        }
+        if (StrUtil.isNotBlank(periodName)) {
+            dateParts.add(periodName);
+        }
+        String datePart = String.join(" ", dateParts);
+        if (StrUtil.isBlank(name)) {
+            return StrUtil.blankToDefault(datePart, null);
+        }
+        if (StrUtil.isBlank(datePart)) {
+            return name;
+        }
+        return name + "：" + datePart;
     }
 
     private Map<Long, CourseSessionDO> getSessionMap(Collection<Long> ids) {
