@@ -38,6 +38,9 @@ public class EnrollmentExcelVO {
     @ExcelProperty("真实姓名")
     private String realName;
 
+    @ExcelProperty("性别")
+    private String gender;
+
     @ExcelProperty("身份证号")
     private String idCard;
 

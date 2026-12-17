@@ -100,6 +100,7 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
         EnrollmentExcelVO vo = BeanUtils.toBean(enrollment, EnrollmentExcelVO.class);
         // 导出必须使用完整身份证号，不能脱敏
         vo.setIdCard(enrollment.getIdCard());
+        vo.setGender(deriveGender(enrollment.getIdCard()));
         CourseSessionDO session = sessionMap.get(enrollment.getSessionId());
         if (session != null) {
             vo.setSessionCode(session.getSessionCode());
@@ -197,6 +198,20 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
                 .filter(StrUtil::isNotBlank)
                 .collect(Collectors.joining("、"));
         return StrUtil.blankToDefault(names, null);
+    }
+
+    /**
+     * 从 18 位身份证号第 17 位推导性别：奇数为男，偶数为女
+     */
+    private String deriveGender(String idCard) {
+        if (StrUtil.isBlank(idCard) || idCard.length() < 17) {
+            return null;
+        }
+        char digit = idCard.charAt(16);
+        if (!Character.isDigit(digit)) {
+            return null;
+        }
+        return (digit - '0') % 2 == 1 ? "男" : "女";
     }
 
     /**

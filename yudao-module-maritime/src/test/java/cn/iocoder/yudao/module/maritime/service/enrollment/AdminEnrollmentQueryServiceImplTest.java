@@ -81,6 +81,7 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
         assertEquals(1, list.size());
         EnrollmentExcelVO row = list.get(0);
         assertEquals("110101199002022345", row.getIdCard());
+        assertEquals("女", row.getGender());
         assertEquals("基本安全培训", row.getCourseName());
         assertNull(row.getSelectedCourseDates());
     }
@@ -140,6 +141,7 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
         assertEquals("基本安全更新：2026-11-26~2026-11-27 全天；精通艇筏更新：2026-11-28 上午",
                 excelList.get(0).getSelectedCourseDates());
         assertEquals("110101199103033456", excelList.get(0).getIdCard());
+        assertEquals("男", excelList.get(0).getGender());
     }
 
     @Test
