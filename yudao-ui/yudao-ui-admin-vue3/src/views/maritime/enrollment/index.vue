@@ -271,10 +271,10 @@
     </el-descriptions>
     <template #footer>
       <div class="detail-footer">
-        <el-button :loading="detailLoading" @click="copySummary">
+        <el-button @click="detailVisible = false">关 闭</el-button>
+        <el-button type="primary" :loading="detailLoading" @click="copySummary">
           <Icon icon="ep:document-copy" class="mr-5px" />摘要
         </el-button>
-        <el-button @click="detailVisible = false">关 闭</el-button>
       </div>
     </template>
   </Dialog>
@@ -694,6 +694,6 @@ onMounted(() => {
 .detail-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
 }
 </style>

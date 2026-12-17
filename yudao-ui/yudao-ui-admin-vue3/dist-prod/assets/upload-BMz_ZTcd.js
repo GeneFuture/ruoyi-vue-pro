@@ -1,0 +1,1 @@
+import{Vt as o}from"./index-C4h4z8Vu.js";import{n as r,t as i}from"./useUpload-njtas8it.js";var t={Authorization:"Bearer "+o()},e="/admin-api/mp/material/upload-permanent",m=a=>r(i.Image,2)(a),s=a=>r(i.Voice,2)(a),p=a=>r(i.Video,10)(a);export{s as a,p as i,e as n,m as r,t};
