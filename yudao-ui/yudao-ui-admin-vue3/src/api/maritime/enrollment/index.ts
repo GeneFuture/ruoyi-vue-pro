@@ -8,8 +8,12 @@ export interface Enrollment {
   memberId?: number
   sessionId?: number
   courseName?: string
+  /** 合格证更新所选课程及日期（普通班期为 null） */
+  selectedCourseDates?: string
   sessionCode?: string
   sessionName?: string
+  /** 学校名称（取自班期场地信息） */
+  schoolName?: string
   sessionStartDate?: string
   grouponRecordId?: number
   grouponInviteCode?: string

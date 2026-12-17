@@ -270,7 +270,12 @@
       </el-descriptions-item>
     </el-descriptions>
     <template #footer>
-      <el-button @click="detailVisible = false">关 闭</el-button>
+      <div class="detail-footer">
+        <el-button :loading="detailLoading" @click="copySummary">
+          <Icon icon="ep:document-copy" class="mr-5px" />摘要
+        </el-button>
+        <el-button @click="detailVisible = false">关 闭</el-button>
+      </div>
     </template>
   </Dialog>
 
@@ -510,35 +515,71 @@ const openForm = (id: number) => {
 
 /** 详情弹窗 */
 const detailVisible = ref(false)
+const detailLoading = ref(false)
 const currentDetail = ref<Enrollment>()
 const openDetail = async (row: Enrollment) => {
   currentDetail.value = row
   detailVisible.value = true
-  // 详情接口会返回明文身份证号，供「复制」按钮使用
-  const detail = await EnrollmentApi.getEnrollment(row.id).catch(() => null)
-  if (detail && currentDetail.value?.id === row.id) {
-    currentDetail.value = detail
+  detailLoading.value = true
+  try {
+    // 详情接口会返回明文身份证号、学校、合格证更新所选日期
+    const detail = await EnrollmentApi.getEnrollment(row.id).catch(() => null)
+    if (detail && currentDetail.value?.id === row.id) {
+      currentDetail.value = detail
+    }
+  } finally {
+    detailLoading.value = false
   }
 }
 
-// 复制身份证号到剪贴板（legacy: true 兼容 HTTP 环境）
+// 复制到剪贴板（legacy: true 兼容 HTTP 环境）
 const { copy: copyToClipboard, isSupported: clipboardSupported } = useClipboard({ legacy: true })
+const writeClipboard = async (text: string, successMsg: string) => {
+  if (!clipboardSupported.value) {
+    message.error('当前浏览器不支持复制，请手动复制')
+    return
+  }
+  try {
+    await copyToClipboard(text)
+    message.success(successMsg)
+  } catch {
+    message.error('复制失败，请手动复制')
+  }
+}
 const copyIdCard = async () => {
   const idCard = currentDetail.value?.idCard
   if (!idCard) {
     message.warning('暂无身份证号可复制')
     return
   }
-  if (!clipboardSupported.value) {
-    message.error('当前浏览器不支持复制，请手动复制')
+  await writeClipboard(idCard, '身份证号已复制到剪贴板')
+}
+
+const buildSummary = (detail: Enrollment) => {
+  const sessionName = detail.sessionName || detail.sessionCode || '-'
+  const school = detail.schoolName || '-'
+  const name = detail.realName || '-'
+  const idCard = detail.idCard || '-'
+  const phone = detail.phone || '-'
+  const trainingItem = detail.selectedCourseDates || detail.courseName || '-'
+  return [
+    '类型：用户下单',
+    '订单详情：',
+    `培训名称：${sessionName}`,
+    `学校：${school}`,
+    `姓名：${name}`,
+    `身份证：${idCard}`,
+    `联系电话：${phone}`,
+    `培训项：${trainingItem}`
+  ].join('\n')
+}
+
+const copySummary = async () => {
+  if (!currentDetail.value) {
+    message.warning('暂无报名详情可复制')
     return
   }
-  try {
-    await copyToClipboard(idCard)
-    message.success('身份证号已复制到剪贴板')
-  } catch {
-    message.error('复制失败，请手动复制')
-  }
+  await writeClipboard(buildSummary(currentDetail.value), '摘要已复制到剪贴板')
 }
 
 /** 导出按钮操作 */
@@ -638,5 +679,11 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   margin-left: auto;
+}
+
+.detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 </style>

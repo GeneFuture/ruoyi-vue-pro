@@ -10,10 +10,12 @@ import cn.iocoder.yudao.module.maritime.dal.dataobject.enrollment.EnrollmentDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.fee.SelectedOptionalFee;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.grouponRecord.GrouponRecordDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.sessionVenue.SessionVenueDO;
 import cn.iocoder.yudao.module.maritime.dal.mysql.course.CourseMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.enrollment.EnrollmentMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.grouponRecord.GrouponRecordMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.session.CourseSessionMapper;
+import cn.iocoder.yudao.module.maritime.dal.mysql.sessionVenue.SessionVenueMapper;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -45,6 +47,8 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
     private CourseMapper courseMapper;
     @Resource
     private GrouponRecordMapper grouponRecordMapper;
+    @Resource
+    private SessionVenueMapper sessionVenueMapper;
 
     @Test
     public void testGetEnrollment_success() {
@@ -56,6 +60,8 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
         assertEquals("基本安全培训", detail.getCourseName());
         assertEquals("STCW-202607-001", detail.getSessionCode());
         assertEquals("A班", detail.getSessionName());
+        assertEquals("青岛船员培训基地", detail.getSchoolName());
+        assertNull(detail.getSelectedCourseDates());
         assertEquals(LocalDate.of(2026, 11, 2), detail.getSessionStartDate());
         assertEquals("GRP-TEST-001", detail.getGrouponInviteCode());
         assertEquals("IN_PROGRESS", detail.getGrouponStatus());
@@ -94,6 +100,10 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
                 .sessionStatus("OPEN")
                 .build();
         courseSessionMapper.insert(session);
+        sessionVenueMapper.insert(SessionVenueDO.builder()
+                .sessionId(session.getId())
+                .campusName("青岛船员培训基地")
+                .build());
 
         EnrollmentDO enrollment = EnrollmentDO.builder()
                 .enrollmentNo("EN202611020002")
@@ -118,6 +128,9 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
         EnrollmentRespVO detail = adminEnrollmentQueryService.getEnrollment(enrollment.getId());
 
         assertEquals("基本安全更新、精通艇筏更新", detail.getCourseName());
+        assertEquals("基本安全更新：2026-11-26~2026-11-27 全天；精通艇筏更新：2026-11-28 上午",
+                detail.getSelectedCourseDates());
+        assertEquals("青岛船员培训基地", detail.getSchoolName());
         EnrollmentPageReqVO reqVO = new EnrollmentPageReqVO();
         reqVO.setPageNo(1);
         reqVO.setPageSize(10);
@@ -167,6 +180,10 @@ public class AdminEnrollmentQueryServiceImplTest extends BaseDbUnitTest {
                 .sessionStatus("OPEN")
                 .build();
         courseSessionMapper.insert(session);
+        sessionVenueMapper.insert(SessionVenueDO.builder()
+                .sessionId(session.getId())
+                .campusName("青岛船员培训基地")
+                .build());
 
         GrouponRecordDO groupon = GrouponRecordDO.builder()
                 .sessionId(session.getId())

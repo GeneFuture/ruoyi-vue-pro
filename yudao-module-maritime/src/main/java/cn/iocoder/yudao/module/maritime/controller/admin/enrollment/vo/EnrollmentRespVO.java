@@ -28,11 +28,17 @@ public class EnrollmentRespVO {
     @Schema(description = "课程名称", example = "基本安全培训")
     private String courseName;
 
+    @Schema(description = "合格证更新所选课程及日期", example = "基本安全更新：2026-11-26~2026-11-27 全天")
+    private String selectedCourseDates;
+
     @Schema(description = "班期编号", example = "STCW-202607-001")
     private String sessionCode;
 
     @Schema(description = "班级名称", example = "A班")
     private String sessionName;
+
+    @Schema(description = "学校名称（取自班期场地信息）", example = "青岛船员培训基地")
+    private String schoolName;
 
     @Schema(description = "开班日期", example = "2026-11-02")
     private LocalDate sessionStartDate;

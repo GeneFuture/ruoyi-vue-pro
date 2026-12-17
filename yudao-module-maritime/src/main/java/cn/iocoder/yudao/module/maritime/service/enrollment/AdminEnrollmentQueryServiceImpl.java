@@ -14,10 +14,12 @@ import cn.iocoder.yudao.module.maritime.enums.CertUpdatePeriodEnum;
 import cn.iocoder.yudao.module.maritime.enums.CourseSessionTypeEnum;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.grouponRecord.GrouponRecordDO;
 import cn.iocoder.yudao.module.maritime.dal.dataobject.session.CourseSessionDO;
+import cn.iocoder.yudao.module.maritime.dal.dataobject.sessionVenue.SessionVenueDO;
 import cn.iocoder.yudao.module.maritime.dal.mysql.course.CourseMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.enrollment.EnrollmentMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.grouponRecord.GrouponRecordMapper;
 import cn.iocoder.yudao.module.maritime.dal.mysql.session.CourseSessionMapper;
+import cn.iocoder.yudao.module.maritime.dal.mysql.sessionVenue.SessionVenueMapper;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
@@ -52,6 +54,9 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
 
     @Resource
     private GrouponRecordMapper grouponRecordMapper;
+
+    @Resource
+    private SessionVenueMapper sessionVenueMapper;
 
     @Override
     public EnrollmentRespVO getEnrollment(Long id) {
@@ -132,15 +137,18 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
                 .map(EnrollmentDO::getGrouponRecordId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, GrouponRecordDO> grouponMap = getGrouponMap(grouponIds);
 
+        Map<Long, SessionVenueDO> venueMap = sessionVenueMapper.selectMapBySessionIds(sessionIds);
+
         return enrollments.stream()
-                .map(enrollment -> convert(enrollment, sessionMap, courseMap, grouponMap))
+                .map(enrollment -> convert(enrollment, sessionMap, courseMap, grouponMap, venueMap))
                 .collect(Collectors.toList());
     }
 
     private EnrollmentRespVO convert(EnrollmentDO enrollment,
                                      Map<Long, CourseSessionDO> sessionMap,
                                      Map<Long, CourseDO> courseMap,
-                                     Map<Long, GrouponRecordDO> grouponMap) {
+                                     Map<Long, GrouponRecordDO> grouponMap,
+                                     Map<Long, SessionVenueDO> venueMap) {
         EnrollmentRespVO vo = BeanUtils.toBean(enrollment, EnrollmentRespVO.class);
         // 明文身份证号仅详情接口返回，列表接口不返回
         vo.setIdCard(null);
@@ -162,7 +170,14 @@ public class AdminEnrollmentQueryServiceImpl implements AdminEnrollmentQueryServ
             } else if (CourseSessionTypeEnum.CERT_UPDATE.getType().equals(session.getSessionType())) {
                 // 合格证更新月班没有单一课程，用所选证书名称展示/导出“报了哪些课程”
                 vo.setCourseName(formatSelectedCertNames(enrollment.getSelectedOptionalFees()));
+                // 后台详情「摘要」需要证书对应的上课日期和时段
+                vo.setSelectedCourseDates(formatSelectedCertDates(enrollment.getSelectedOptionalFees()));
             }
+        }
+
+        SessionVenueDO venue = venueMap.get(enrollment.getSessionId());
+        if (venue != null) {
+            vo.setSchoolName(StrUtil.blankToDefault(venue.getCampusName(), null));
         }
 
         GrouponRecordDO groupon = grouponMap.get(enrollment.getGrouponRecordId());
