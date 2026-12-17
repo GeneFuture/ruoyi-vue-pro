@@ -577,8 +577,8 @@ const buildSummary = (detail: Enrollment) => {
     `培训名称：${sessionName}`,
     `学校：${school}`,
     `姓名：${name}`,
-    `身份证：${idCard}`,
     `性别：${gender}`,
+    `身份证：${idCard}`,
     `联系电话：${phone}`,
     `培训项：${trainingItem}`
   ].join('\n')
