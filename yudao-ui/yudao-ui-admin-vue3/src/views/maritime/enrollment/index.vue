@@ -555,11 +555,20 @@ const copyIdCard = async () => {
   await writeClipboard(idCard, '身份证号已复制到剪贴板')
 }
 
+/** 从 18 位身份证号第 17 位推导性别：奇数为男，偶数为女 */
+const genderFromIdCard = (idCard?: string) => {
+  if (!idCard || idCard.length < 17) return '-'
+  const digit = idCard.charAt(16)
+  if (!/^\d$/.test(digit)) return '-'
+  return Number(digit) % 2 === 1 ? '男' : '女'
+}
+
 const buildSummary = (detail: Enrollment) => {
   const sessionName = detail.sessionName || detail.sessionCode || '-'
   const school = detail.schoolName || '-'
   const name = detail.realName || '-'
   const idCard = detail.idCard || '-'
+  const gender = genderFromIdCard(detail.idCard)
   const phone = detail.phone || '-'
   const trainingItem = detail.selectedCourseDates || detail.courseName || '-'
   return [
@@ -569,6 +578,7 @@ const buildSummary = (detail: Enrollment) => {
     `学校：${school}`,
     `姓名：${name}`,
     `身份证：${idCard}`,
+    `性别：${gender}`,
     `联系电话：${phone}`,
     `培训项：${trainingItem}`
   ].join('\n')
